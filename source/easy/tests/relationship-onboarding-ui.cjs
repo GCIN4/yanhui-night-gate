@@ -1,0 +1,68 @@
+// Start from an empty browser and use visible controls, without injecting progress.
+const {chromium,webkit}=require('playwright');
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const url=process.env.TEST_URL||'http://127.0.0.1:4187/';
+const version=new URL(url).pathname.split('/').find(s=>/^v\d+$/.test(s));
+const key=version?'yanhui-easy-archive-'+version+'-rebuild-v4':'yanhui-easy-rebuild-v4';
+const out='output/relationship-review/'+(process.env.RUN||'onboarding');fs.mkdirSync(out,{recursive:true});
+(async()=>{
+ for(const [engine,width,height] of [[chromium,390,844],[webkit,320,568]]){
+  const b=await engine.launch(engine===chromium?{channel:'chrome'}:{});
+  try{
+   const p=await b.newPage({viewport:{width,height},isMobile:true,hasTouch:true,reducedMotion:'reduce'}),errors=[],transcript=[];
+   p.on('pageerror',e=>errors.push(e.message));p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())});
+   p.setDefaultTimeout(12000);
+   const active=()=>p.locator('#folio[open],body:not(:has(dialog[open])) main');
+   const tap=async selector=>{await active().locator(selector).first().tap()};
+   const action=a=>tap('[data-do="'+a+'"]'),life=id=>tap('[data-do=life][data-key="'+id+'"]');
+   const save=()=>p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+   const record=async label=>{
+    await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>i.offsetWidth&&!i.hidden).map(i=>i.decode()))});
+    const text=await active().innerText();assert(!/undefined|NaN/.test(text));transcript.push(label+'\n'+text);
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&[...document.querySelectorAll('#folio[open] .contents')].every(e=>e.scrollWidth<=e.clientWidth+1)));
+    await p.screenshot({path:out+'/'+width+'-'+label+'.jpg',quality:88});
+   };
+   const choose=async pattern=>{
+    const btn=active().locator('[data-do=life-pick]:not([disabled])').filter({hasText:pattern}).first();
+    assert(await btn.count(),'Missing choice '+pattern);assert(!(await btn.isDisabled()));
+    await btn.tap();await p.locator('.consequence').waitFor();
+   };
+   const another=()=>action('life-another');
+   const settle=async()=>{
+    if(await active().locator('[data-do=life-next]').count())await action('life-next');
+    else {await action('life-change');if(await p.locator('#folio[open]').count())await action('close')}
+   };
+   const pass=async()=>{
+    await life('pay');await p.locator('.consequence').waitFor();await settle();
+    if(await active().locator('[data-key=decline]').count()){await life('decline');await settle()}
+   };
+   await p.goto(url,{waitUntil:'domcontentloaded'});await action('start');await record('arrival');
+   await life('register');await choose('暂住南埠');await settle();
+   await life('romances');await record('choose-person');await life('love:lu');await record('first-date');
+   await choose(/./);assert.equal((await save()).life.loves.lu.romance.closeness,1);await another();
+   await life('love:lu');await record('second-meeting');await choose('陪他坐下刷马');await another();
+   await life('love:lu');await record('private-talk');await choose(/./);await another();
+   assert.equal((await save()).life.loves.lu.romance.closeness,3);
+   await life('love:lu');await record('waiting-next-season');
+   assert(await active().locator('[data-do=life-pick][disabled]').count());await action('close');
+   await life('menu');await life('rest');await life('skip');await choose(/./);await pass();
+   assert.equal((await save()).life.s,1);
+   await life('romances');await life('love:lu');await record('confirm-relationship');
+   const stageChoices=active().locator('[data-do=life-pick]:not([disabled])');
+   const firstTitle=await stageChoices.first().innerText();assert(!/先不定|只做朋友/.test(firstTitle));
+   await choose(/./);await another();
+   assert.equal((await save()).life.loves.lu.stage,'public');
+   await life('love:lu');await record('different-wishes');await choose('请他陪你回去');await another();
+   await life('love:lu');await record('listen-to-the-past');
+   await choose('问起他鞍旁空着的鞭套');await another();
+   await life('love:lu');await record('first-contact');await choose('让他坐近些');
+   const state=await save();assert.equal(state.life.loves.lu.romance.closeness,6);assert.equal(state.life.loves.lu.romance.contacts[0].type,'kiss');
+   await p.reload({waitUntil:'domcontentloaded'});assert.deepEqual((await save()).life.loves.lu,state.life.loves.lu);
+   await record('saved-contact-result');await pass();
+   await life('romances');await record('family-unlocked');
+   assert.match(await active().innerText(),/孩子/);assert.deepEqual(errors,[]);
+   fs.writeFileSync(out+'/'+width+'-transcript.txt',transcript.join('\n\n'));
+   console.log('PASS',engine.name(),width,'empty save, lodging, 3 meetings, explicit waiting, voluntary relationship, disagreement, past, contact, reload and family unlock');
+  }finally{await b.close()}
+ }
+})().catch(e=>{console.error(e);process.exitCode=1});
