@@ -124,8 +124,14 @@ function seasonButtons(){
 function nextStep(){
  const c=state.life;
  if((!c.job&&!c.registered)||c.hearing||c.used>=4||(c.s>=12&&!c.extended))return;
+ if(c.result&&c.previous?.key?.startsWith('family:scene-'))return {key:'family:child:'+c.previous.key.slice(13),label:'回到孩子身边',short:'看孩子',reason:'看看今天留下的回忆。'};
  const trouble=troubleHint();if(trouble)return trouble;
  if(c.quarrel?.hurt)return romanceNextStep();
+ const [prev,who]=(c.previous?.key||'').split(':');
+ if(c.easy&&!c.encounter&&['love','intimate'].includes(prev)&&loveOpen(who)&&['met','private','public'].includes(loveEntry(who).stage)){
+  const name=correspondents[who][0];
+  return {key:'love:'+who,label:romanceRead(who).tension?'和'+name+'把话说开':'再约'+name,short:'继续相约',reason:'看看下次见面能做什么。'};
+ }
  const family=typeof familyPrompt==='function'&&familyPrompt();if(family?.key==='family:home')return family;
  const [type,id]=(c.previous?.key||'').split(':');
  const link=(key,label,short,reason)=>({key,label,short,reason});
@@ -245,7 +251,7 @@ function renderLife(){
 }
 function lbutton(key,title,hint='',disabled=false){
  const [cmd,id]=key.split(':');
- const portrait=(cmd==='person'||cmd==='love')&&hasPerformance(id)?' style="--thread-color:'+personalScenes[id][1]+';--thread-ink:'+personalScenes[id][2]+';--portrait:url('+performanceSrc(id,moodFor(id))+')"':'';
+ const portrait=(cmd==='person'||cmd==='love')&&hasPerformance(id)?' style="--thread-color:'+personalScenes[id][1]+';--thread-ink:'+personalScenes[id][2]+';--portrait:url('+performanceSrc(id,moodFor(id)).replace('/distinct/','/thumbs/')+')"':'';
  return button('life','<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span><b>›</b>','','row','data-key="'+key+'" '+portrait+(disabled?' disabled':''));
 }
 const lifeBack=key=>button('life','返回','','alt','data-key="'+key+'"');
@@ -279,10 +285,10 @@ function officeSheet(){
 }
 function talentSheet(){
  const c=state.life;
- lifeSheet('学技能 · 还剩 '+c.points+' 点','<p>每点一次，花 1 个技能点。现在就能用。</p>'+Object.entries(talents).map(([id,[name,...levels]])=>{
+ lifeSheet('学技能 · 还剩 '+c.points+' 点','<p>学一项花 1 点，换用学过的招式免费。</p>'+Object.entries(talents).map(([id,[name,...levels]])=>{
  const n=c.perks[id];
  return lbutton('invest:'+id,(n===3?name:levels[n]),name+' '+n+'/3 · '+(n===3?'已学完':'花 1 个技能点'),n===3||!c.points||!!c.result||!!c.open);
- }).join('')+'<details><summary>学过的技能</summary>'+Object.entries(talents).map(([id,[name,...levels]])=>c.perks[id]?'<p>'+name+'　'+levels.slice(0,c.perks[id]).join('，')+'</p>':'').join('')+'</details>'+lifeBack('career'));
+ }).join('')+dateSkillHTML()+'<details><summary>学过的技能</summary>'+Object.entries(talents).map(([id,[name,...levels]])=>c.perks[id]?'<p>'+name+'　'+levels.slice(0,c.perks[id]).join('，')+'</p>':'').join('')+'</details>'+lifeBack('career'));
 }
 function mapSheet(){
  const c=state.life;
@@ -325,10 +331,10 @@ function romanceSheet(){
   const able=lifeReady('love:'+id);
   const label=able?(loveEntry(id).stage?'见'+correspondents[id][0]:t.first):'看'+correspondents[id][0]+'的名册';
   const status=c.invitedLove===id?'送来了邀约':loveStatus(id);
-  const guidance=c.easy&&loveEntry(id).stage&&typeof romanceGuidance==='function'?romanceGuidance(id):'';
-  return lbutton(able?'love:'+id:'person:'+id,label,correspondents[id][1]+' · '+currentAge(id)+' 岁 · '+(loveEntry(id).stage?'亲密度 '+intimacy(id)+' · '+status+(guidance?'。'+guidance:''):venues[t.place][0]));
+  const guidance=c.easy&&loveEntry(id).stage?(romanceRead(id).dateTalk?romanceGuidance(id):dateLevelHint(id)):'';
+  return lbutton(able?'love:'+id:'person:'+id,label,correspondents[id][1]+' · '+currentAge(id)+' 岁 · '+(loveEntry(id).stage?'亲密度 '+dateLevel(id)+' · '+status+(guidance?'。'+guidance:''):venues[t.place][0]));
  }).join('');
- lifeSheet('想约谁见面？','<p>你来京时二十二岁。想见谁，随时都能再约。'+(!c.job&&!c.registered?'你还没安顿。先选住处或差事，才方便约人见面。':'')+'容砚秋和房东给你指过这些常来外院的人。先捎话相邀，答应赴约才花行动。</p>'+(troubleHint()?lbutton(troubleHint().key,troubleHint().label,troubleHint().reason):'')+(incomingHint(true)?lbutton(incomingHint(true).key,incomingHint(true).label,incomingHint(true).reason):'')+(typeof familyButton==='function'?familyButton():'')+((c.job||c.registered)&&Object.keys(courtships).filter(rivalEligible).length>=2?rivalryLink():'')+(c.s>=4&&Object.keys(courtships).some(loveEndAllowed)?lbutton('early','商量相伴离宫','把这一段生活定下来，之后仍可继续当前存档'):'')+(!c.registered&&!c.job?lbutton('register','先找落脚处','借住南埠或另挑差事'):'')+links+lifeBack('people'),true);
+ lifeSheet('想约谁见面？','<p>你来京时二十二岁。想见谁，随时都能再约。'+(!c.job&&!c.registered?'你还没安顿。先选住处或差事，才方便约人见面。':'')+'容砚秋和房东给你指过这些常来外院的人。先捎话相邀，答应赴约才花行动。</p>'+(troubleHint()?lbutton(troubleHint().key,troubleHint().label,troubleHint().reason):'')+(incomingHint(true)?lbutton(incomingHint(true).key,incomingHint(true).label,incomingHint(true).reason):'')+(typeof familyButton==='function'?familyButton():'')+((c.job||c.registered)&&Object.keys(courtships).filter(rivalEligible).length>=2?rivalryLink():'')+(c.s>=4&&Object.keys(courtships).some(loveEndAllowed)?lbutton('early','商量相伴离宫','把这一段生活定下来，之后仍可继续当前存档'):'')+(!c.registered&&!c.job?lbutton('register','先找落脚处','借住南埠或另挑差事'):'')+lbutton('date-box','信物匣 · 买东西、读来信','带信物赴约，触发专属互动')+links+lifeBack('people'),true);
 }
 
 function contactSheet(id){
@@ -393,6 +399,7 @@ function showLifeEvent(){
  const c=state.life;
  if(c.result){
   const r=c.result;
+  if(r.together)return showDateScene(r.together);
   const step=nextStep();
   const label=c.easy&&step?step.key==='menu'?'换个目标':'换个安排':c.hearing?'查看新证据':!c.job&&!c.registered?'先安顿住处':c.s===12&&!c.extended?'决定是否入内廷':c.used>=4?'季末 · '+(c.extended?laterStory():seasonalStories[c.s])[2]:step?'回外院，做别的事':c.used===0?'进入'+dateName(c.s):'回到外院';
   const proceed=step?button('life-follow','<span>'+step.label+'</span>','','vermilion'):'';
@@ -446,6 +453,7 @@ function lifeClick(key){
  }
  const [type,id]=key.split(':');
  switch(type){
+  case 'date-box':dateBox();break;
   case 'decline':{
    const c=state.life;
    if(c.easy&&c.result&&['print','stamp'].includes(c.hearing)){
@@ -467,6 +475,7 @@ function lifeClick(key){
   case 'jobs':moreJobs();break;
   case 'career':officeSheet();break;
   case 'skills':talentSheet();break;
+  case 'apprentice':learnDateSkill(id);commit();talentSheet();break;
   case 'invest':invest(id);commit();talentSheet();break;
   case 'affairs':affairsSheet();break;
   case 'world':worldSheet();break;

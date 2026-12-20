@@ -16,7 +16,7 @@ function migrateRomance(c){
   }
   const p=r.romance;
   p.earned??={};p.journey??={};p.contacts??=[];
-  p.closeness=Math.max(0,Math.min(10,Number(p.closeness)||0));
+  p.closeness=Math.max(0,Math.min(15,Number(p.closeness)||0));
  }
  c.romanceVersion=1;
 }
@@ -30,7 +30,8 @@ function romanceEarn(id,key,amount,notes=[]){
  if(Object.hasOwn(p.earned,key))return;
  p.earned[key]=amount;
  const old=p.closeness;
- p.closeness=Math.max(0,Math.min(10,old+amount));
+ const limit=amount>0&&typeof dateLevelCeiling==='function'?dateLevelCeiling(id):15;
+ p.closeness=Math.max(0,Math.min(limit,old+amount));
  if(p.closeness!==old)notes.push(correspondents[id][0]+'亲密度 '+(p.closeness>old?'+':'')+(p.closeness-old)+'。');
 }
 function romanceSharedHistory(id){
@@ -85,7 +86,7 @@ function romanceJourneyDecision(id,kind){
  ],id,venues[courtships[id].place][1]);
  const d=data[kind],prior=p.journey.return;
  const previous=prior&&(data.return.options.find(o=>o.tag===prior.tag)||data.return.options[prior.choice]);
- const memory=kind!=='return'&&previous?'\n对方仍记得上回你'+previous.title+'。':'';
+ const memory=kind!=='return'&&previous?'\n上次相见 · '+previous.title:'';
  return episode(d.title,d.body+memory,d.options.map((o,i)=>move(o.title,'用 1 次行动。'+(kind==='touch'?'按你愿意的距离相处。':'对方会记住这回的做法。'),o.text,{}, {loveAct:'journey:'+kind+':'+i,romanceStep:kind,romanceChoice:i})),id,venues[courtships[id].place][1]);
 }
 function romanceSmallTalk(id){
@@ -118,11 +119,22 @@ function progressiveLoveDecision(id){
   if(['meet','flirt','plan','quiet','public','private','open','affair','replace'].includes(act)){
    if(o.fx)delete o.fx[id];
    o.hint=o.hint.replace(/亲密度加 1[。]?/g,'').replace(/到 1 后能表明心意[。]?/g,'');
+   if(['meet','flirt'].includes(act)&&typeof dateInvitation==='function'){
+    const [title,text]=dateInvitation(id);o.title=title+(act==='flirt'?'，先不定关系':'');o.text=(act==='meet'&&!r.visits?courtships[id].again+'\n':'')+(act==='meet'&&r.kept!=null?correspondents[id][0]+'又说起'+loveKeepsakes[id].options[r.kept][2]+'。\n':'')+text;
+   }
    if(['meet','flirt'].includes(act))o.hint='用 1 次行动。普通相见不反复增加亲密度，新的往事和共同经历会推进关系。';
   }
  }
  if(r.stage==='met'&&gate)d.body=gate+'\n'+d.body;
  if(isLover(id)&&!p.contacts.length&&!romanceJourneyReady(id,'touch'))d.body+='\n你们已经交往，还在摸索彼此舒服的距离。听对方说说过去，或一起办完一件事，再来见面会有新话。';
+ if(typeof addDateLevelOption==='function')addDateLevelOption(id,d);
+ if(typeof dateFlirts!=='undefined'&&dateFlirts[id]&&dateAtHome(id)&&intimacy(id)>=8){
+  const prior=loveEntry(id).nights||[];
+  if(prior.at(-1)?.season!==state.life.s){
+   const name=correspondents[id][0];
+   d.options.unshift(move(name+'约你今晚单独见面','赴约用 1 次行动。到了再决定要不要靠近。',dateFlirts[id][0],{}, {loveAct:'nightTogether',flirtInvite:true}));
+  }
+ }
  return d;
 }
 function recordRomanceAction(key,a,snapshot,notes){

@@ -710,6 +710,7 @@ function resolveLife(index){
  if(!key||!lifeReady(key))return false;
  const d=lifeOptions(),a=d.options[index];
  if(!a||a.locked)return false;
+ if(a.familySceneStep&&typeof advanceFamilyScene==="function")return advanceFamilyScene(a.familySceneStep);
  const snapshot=JSON.parse(JSON.stringify(c)),notes=[];
  const [kind,id]=key.split(':');
  let free=!!a.free;
@@ -841,6 +842,7 @@ function resolveLife(index){
  }
  if(a.tool)c.jobs[a.tool].tool--;
  recordChange(a.fx);
+ if((a.work||a.shift)&&typeof recordDateSkill==='function')recordDateSkill(notes);
  if(typeof recordAuthority==='function')recordAuthority(a,notes);
  if(d.face&&c.authority?.rank)(c.authority.seenActors??={})[d.face]=c.authority.rank;
  if(typeof recordRomanceMotives==='function')recordRomanceMotives(key,a,snapshot,notes);
@@ -960,6 +962,7 @@ function resolveLife(index){
  if(!c.easy&&kind==='work'&&officeKeys.every(k=>!snapshot.jobs[k].done))c.result.lesson='work';
  if(!c.easy&&kind==='season'&&!snapshot.s)c.result.lesson='season';
  c.journal.push({stamp,title:d.title+' · '+a.title,text:c.result.body,delta});
+ if(typeof beginDateScene==='function')beginDateScene(id,kind,a,d);
  return true;
 }
 function afterLifeResult(){

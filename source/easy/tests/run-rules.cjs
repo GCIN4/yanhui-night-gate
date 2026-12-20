@@ -1,6 +1,6 @@
 const {spawnSync}=require('node:child_process');
 const suites=[
- 'romance-growth','romance-motives','family-growth','family-exchange',
+ 'date-levels','date-conflicts','date-skills','date-scenes','date-affinity','family-scenes','investigation','romance-growth','romance-motives','family-growth','family-exchange',
  'authority','authority-production','continuous-life','world','easy',
  'chapters','romance','relational','family','rivalry','legacy-pledges',
  'causality','dialogue','agency','life','simulation','routes','notebook','places'

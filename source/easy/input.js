@@ -1,4 +1,6 @@
-let state=loadState(),atTitle=false,draft=baseState(),busy=false,soundOn=false;
+let state=loadState(),atTitle=false,draft=baseState(),busy=false,soundOn=true;
+const soundPreference='yanhui-easy-sound';
+try{soundOn=localStorage.getItem(soundPreference)!=='off'}catch{}
 const systemMotion=matchMedia('(prefers-reduced-motion: reduce)');
 let motion=!systemMotion.matches;
 function settings(){
@@ -20,8 +22,10 @@ function syncSoundScene(){
 }
 document.addEventListener('DOMContentLoaded',syncSoundScene,{once:true});
 function ambience(){
- soundOn=!soundOn;syncSoundScene();window.yanSound?.setEnabled(soundOn);
- app.querySelector('.tools').outerHTML=toolsBar();
+ soundOn=!soundOn;
+ try{localStorage.setItem(soundPreference,soundOn?'on':'off')}catch{}
+ syncSoundScene();window.yanSound?.setEnabled(soundOn);
+ const toolbar=app.querySelector('.tools');if(toolbar)toolbar.outerHTML=toolsBar();
  if(folio.open)settings();
 }
 function commit(){saveState();render();weather();syncSoundScene()}
@@ -80,6 +84,8 @@ document.addEventListener('click',e=>{
   case 'life':lifeClick(key);break;
   case 'family-name-save':if(renameFamilyChild(key,document.getElementById('family-name')?.value)){saveState();lifeClick('family:child:'+key)}break;
   case 'life-continue':if(continueLifeStory()){atTitle=false;commit();go()}break;
+  case 'token-buy':if(inLife()&&tokenBuy(key)){commit();dateBox()}break;
+  case 'date-pick':if(inLife()&&advanceDate(Number(index))){saveState();showLifeEvent()}break;
   case 'life-pick':{
    if(!inLife()||!state.life.open||state.life.result)break;
    busy=true;b.classList.add('picked');

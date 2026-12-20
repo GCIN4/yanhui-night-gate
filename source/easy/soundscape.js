@@ -6,18 +6,31 @@
       if (!engine) {
         const Context = window.AudioContext || window.webkitAudioContext;
         if (!Context) return;
-        engine = create(new Context());
+        try { engine = create(new Context()); } catch { return; }
       }
       engine.resume();
     } else engine?.suspend();
   }
   window.yanSound = {
     setEnabled(on) { enabled = !!on; update(); },
-    scene(next) { scene = {...scene, ...next}; engine?.mix(); }
+    scene(next) { scene = {...scene, ...next}; if(enabled && !document.hidden)engine?.mix(); }
   };
   document.addEventListener('visibilitychange', update);
   window.addEventListener('pagehide', () => engine?.suspend());
   window.addEventListener('pageshow', update);
+  // First trusted gesture runs after the game has selected its destination,
+  // so tapping Start never fetches a title track first. No audio before consent
+  // from the browser, and turning sound off on the title page remains silent.
+  document.addEventListener('click', e => {
+    if(!e.isTrusted || document.hidden || e.target.closest?.('[data-do="sound"]') ||
+       typeof soundOn==='undefined' || !soundOn) return;
+    if(!enabled || !engine){
+      enabled=true;
+      update();
+      const action=e.target.closest?.('[data-do]')?.dataset.do;
+      if(action)engine?.cue(action,'');
+    }else engine.unlock();
+  });
   document.addEventListener('click', e => {
     if (!enabled || document.hidden || !engine || typeof busy !== 'undefined' && busy) return;
     const b = e.target.closest?.('button:not(:disabled),summary');
@@ -128,17 +141,19 @@
     const slots=[],positions=new Map(),failed=new Set(),glue=bridge(ctx,bus,hall);
     let active=false,wanted='',blocked=false,serial=0,frame=0,timer=0,launch=0,timeout=0;
     let current=null,incoming=null,transitioning=false;
+    let since=0,lastTrack='';
+    const isAmbient=id=>['courtyard','ferry','watch'].includes(id);
     function makeSlot(){
       const a=new Audio();
       a.loop=true;
       a.preload='none';
       const s={a,id:'',volume:0};
-      // WebKit 的媒体元素接入音频图时可能出现数百毫秒的启动迟滞。
-      // 能写音量时使用原生流，音量锁定的设备仍通过 Web Audio 混音。
-      const webkit=/AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent);
+      // In WebKit an element started at zero volume can be paused automatically
+      // when its volume rises outside the initial tap. Fade the audio graph, not
+      // the media element. Local files still require native volume control.
       a.volume=0;
       s.locked=a.volume!==0;
-      if(location.protocol!=='file:' && ctx.createMediaElementSource && (!webkit || s.locked)) {
+      if(location.protocol!=='file:' && ctx.createMediaElementSource) {
         a.volume=1;
         // 网络版用音频时钟和独立的混响发送。本地文件直接走媒体音量。
         const src=ctx.createMediaElementSource(a);
@@ -198,6 +213,7 @@
         a.onplaying=null;clearTimeout(timeout);
         current=s;incoming=null;
         const t=ctx.currentTime;
+        since=t;
         function tick(){
           if(token!==serial)return;
           const u=(ctx.currentTime-t)/.5;
@@ -238,6 +254,10 @@
       },Math.max(0,(land-ctx.currentTime-entry.lead-preRoll)*1000));
       function tick(){
         if(token!==serial)return;
+        if(live && a.paused){
+          fallback(s,s.id,{name:'NotAllowedError'});
+          return;
+        }
         const now=ctx.currentTime;
         const before=smooth((now-land+lead)/lead);
         const after=live?smooth((now-attack)/tail):0;
@@ -247,7 +267,7 @@
         set(old,oldGain*Math.cos(turn*Math.PI/2),(.22+.13*Number(warm))*before*(1-after));
         set(s,newGain*Math.sin((.71*intro+.29*after)*Math.PI/2)*(balance+(1-balance)*after));
         if(after<1){frame=requestAnimationFrame(tick);return}
-        park(old);set(s,newGain);current=s;incoming=null;transitioning=false;
+        park(old);set(s,newGain);current=s;incoming=null;transitioning=false;since=ctx.currentTime;
         if(wanted!==s.id && !failed.has(wanted)) change(true);
       }
       tick();
@@ -287,7 +307,7 @@
       }
       const fresh=id!==s.id || a.error;
       if(fresh){
-        s.id=id;a.preload='auto';a.src='assets/audio/'+id+'.mp3';
+        s.id=id;a.loop=true;a.preload='auto';a.src='assets/audio/'+id+'.mp3';
       }
       if(!current && !cue){
         if(a.currentTime>0)a.currentTime=0;
@@ -305,7 +325,11 @@
       if(transitioning && incoming?.volume>.15 && current?.volume>.15)return;
       if(incoming && incoming.id!==id){clear();recover()}
       if(current?.id===id || incoming?.id===id)return;
-      timer=setTimeout(()=>load(id),id==='dawn'?0:320);
+      // Keep the same cue through short visits and menu changes. The ambient
+      // layers still respond immediately. Night trial and finale keep their beat.
+      const roaming=scene.phase==='life' && isAmbient(current?.id) && isAmbient(id);
+      const wait=roaming?Math.max(12,45-(ctx.currentTime-since)):id==='dawn'?0:1.2;
+      timer=setTimeout(()=>load(id),wait*1000);
     }
     return {
       change,
@@ -314,10 +338,26 @@
         if(active)return;
         active=true;
         wanted=scoreFor(scene);
-        load(wanted,true);
+        const restore=scene.phase==='life' && isAmbient(wanted) && isAmbient(lastTrack)
+          && !failed.has(lastTrack) ? lastTrack : wanted;
+        load(restore,true);
+        // WebKit grants media activation per element. Initialize the spare
+        // crossfade deck in this same tap, with 10 ms of local silent PCM.
+        if(slots.length===1 && /AppleWebKit/.test(navigator.userAgent) && !/(Chrome|Chromium|Edg)\//.test(navigator.userAgent)){
+          const spare=makeSlot(),a=spare.a;
+          a.loop=false;
+          a.src='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+          a.play().then(()=>{if(!spare.id)a.pause()}).catch(()=>{});
+        }
+        if(restore!==wanted){
+          // Reconsider the destination once the restored cue is audible.
+          timer=setTimeout(()=>change(true),12000);
+        }
       },
       pause(){
+        if(!active)return;
         active=false;clear();glue.stop();
+        lastTrack=(incoming && incoming.volume>(current?.volume||0) ? incoming : current)?.id||'';
         for(const s of slots)park(s,s===current || s.volume>.18);
         current=incoming=null;
       }
@@ -344,7 +384,24 @@
       return b;
     }
     // A diffuse courtyard tail, with a short gap before the first stone reflection.
-    hall.buffer=buffer(2.7,t=>t<.032?0:(rnd()-.5)*Math.exp(-2.7*t),true,ctx.sampleRate);
+    // Synthesize long loops between UI frames instead of blocking the initial
+    // tap. Keep one pending job at most and stop scheduling when backgrounded.
+    const jobs=[];
+    let pending=0;
+    const idle=window.requestIdleCallback
+      ? cb=>window.requestIdleCallback(cb,{timeout:450})
+      : cb=>setTimeout(cb,45);
+    const cancelIdle=window.cancelIdleCallback?.bind(window)||clearTimeout;
+    function prepare(){
+      if(pending || !jobs.length || !enabled || document.hidden)return;
+      pending=idle(()=>{
+        pending=0;
+        if(!enabled || document.hidden)return;
+        jobs.shift()();
+        prepare();
+      });
+    }
+    jobs.push(()=>{hall.buffer=buffer(2.7,t=>t<.032?0:(rnd()-.5)*Math.exp(-2.7*t),true,ctx.sampleRate)});
     const hallReturn=gain(master,.35);hall.connect(hallReturn);
     fx.connect(gain(hall,.34)); ui.connect(gain(hall,.16));
     function play(bus, b, t, amp, pitch=1, pan=0, loop=false) {
@@ -365,10 +422,11 @@
         return (low-mid)*Math.min(1,t*5,(seconds-t)*5);
       });
     }
-    play(air,noise(5.37,.82),0,1,.85,-.44,true);
-    play(air,noise(7.13,.71),0,.84,.97,.44,true);
+    jobs.push(()=>play(air,noise(5.37,.82),ctx.currentTime,1,.85,-.44,true));
+    jobs.push(()=>play(air,noise(7.13,.71),ctx.currentTime,.84,.97,.44,true));
     // 河水由慢起伏的低频水声与小片浪花组成，冬季保留低声部。
     const river=gain(master,0), drops=gain(master,0);
+    jobs.push(()=>{
     const shoreline=buffer(13.7,(()=>{
       let low=0,foam=0;
       return t=>{
@@ -379,10 +437,12 @@
         return Math.min(1,t*2,(13.7-t)*2)*(.9*low*(.4+swell)+.45*foam*swell*swell);
       };
     })());
-    play(river,shoreline,0,1,.7,-.35,true);
-    play(river,shoreline,2.6,.7,.89,.42,true);
+    play(river,shoreline,ctx.currentTime,1,.7,-.35,true);
+    play(river,shoreline,ctx.currentTime+2.6,.7,.89,.42,true);
+    });
     // 雨落檐瓦和偶尔滴入水缸的细响。每个落点的衰减、音高独立。
-    const eaves=buffer(11.42,()=>0);
+    jobs.push(()=>{
+    const eaves=ctx.createBuffer(1,Math.round(11.42*22050),22050);
     const d=eaves.getChannelData(0);
     for(let k=0;k<61;k++){
       const offset=Math.floor(rnd()*(d.length-5400)),hz=470+rnd()*1150;
@@ -393,7 +453,8 @@
           (.62*sin(tau*hz*t*(1+.036*Math.exp(-t*80)))+.38*(rnd()-.5));
       }
     }
-    play(drops,eaves,0,1,.82,.3,true);
+    play(drops,eaves,ctx.currentTime,1,.82,.3,true);
+    });
     let inside=false;
     function mix() {
       inside=['ledger','council','archive-vault','seal','witness'].includes(scene.place);
@@ -473,6 +534,8 @@
         play(ui,brush,t,.11,rate,-.11);
         if(t-lastTurn>1.6) play(fx,string(62),t+.08,.035,1,.12);
         lastTurn=t;
+      } else if(action==='date-pick'){
+        play(ui,brush,t,.065,rate*1.03);
       } else if(['continue','life-next','life-follow'].includes(action)) {
         play(fx,paper,t,.097,rate);
         if(t-lastTurn>3) play(fx,string(57),t+.10,.019);
@@ -485,17 +548,18 @@
       } else play(ui,knock,t,.046,rate*1.62);
     }
     let pauseTimer;
-    mix();
     return {
       mix,cue,
+      unlock(){if(ctx.state!=='running')ctx.resume().catch(()=>{})},
       resume() {
         clearTimeout(pauseTimer);
         ctx.resume().catch(()=>{});
         master.gain.setTargetAtTime(.83,ctx.currentTime,.08);
-        music.resume();
+        mix();music.resume();prepare();
       },
       suspend() {
         music.pause();
+        if(pending){cancelIdle(pending);pending=0}
         clearTimeout(pauseTimer);
         master.gain.setTargetAtTime(0,ctx.currentTime,.012);
         if(document.hidden) ctx.suspend().catch(()=>{});

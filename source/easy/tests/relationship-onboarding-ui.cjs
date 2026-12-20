@@ -26,6 +26,15 @@ const out='output/relationship-review/'+(process.env.RUN||'onboarding');fs.mkdir
     const btn=active().locator('[data-do=life-pick]:not([disabled])').filter({hasText:pattern}).first();
     assert(await btn.count(),'Missing choice '+pattern);assert(!(await btn.isDisabled()));
     await btn.tap();await p.locator('.consequence').waitFor();
+    let turns=0;
+    while(await active().locator('[data-do=date-pick]').count()){
+     const x=(await save()).life.result.together;
+     if(x.first||x.phase==='game')await record('date-'+x.phase+turns);
+     if(x.phase==='branch'){await p.reload({waitUntil:'domcontentloaded'});assert.deepEqual((await save()).life.result.together,x)}
+     const i=x.phase==='game'?1-x.wind[x.throws.length]:x.phase==='after'&&!x.throws.length?1:x.phase==='end'?-1:0;
+     await tap('[data-do=date-pick][data-index="'+i+'"]');
+     assert(++turns<=16);
+    }
    };
    const another=()=>action('life-another');
    const settle=async()=>{
@@ -56,7 +65,7 @@ const out='output/relationship-review/'+(process.env.RUN||'onboarding');fs.mkdir
    await life('love:lu');await record('listen-to-the-past');
    await choose('问起他鞍旁空着的鞭套');await another();
    await life('love:lu');await record('first-contact');await choose('让他坐近些');
-   const state=await save();assert.equal(state.life.loves.lu.romance.closeness,6);assert.equal(state.life.loves.lu.romance.contacts[0].type,'kiss');
+   const state=await save();assert.equal(state.life.loves.lu.romance.earned.longTalk,1);assert.equal(state.life.loves.lu.romance.closeness,7);assert.equal(state.life.loves.lu.romance.contacts[0].type,'kiss');
    await p.reload({waitUntil:'domcontentloaded'});assert.deepEqual((await save()).life.loves.lu,state.life.loves.lu);
    await record('saved-contact-result');await pass();
    await life('romances');await record('family-unlocked');

@@ -18,7 +18,7 @@ out = root / 'output'
 out.mkdir(exist_ok=True)
 folder = out / 'public'
 bundle = out / '雁回朝-轻松试玩.zip'
-sources = ['story.js', 'save.js', 'game.js', 'seasons.js', 'voices.js', 'futures.js', 'ties.js', 'hearings.js', 'vignettes.js', 'afterhours.js', 'crossings.js', 'rounds.js', 'threads.js', 'ventures.js', 'petitions.js', 'life.js', 'additional.js', 'story-weave.js', 'dossiers-court.js', 'dossiers-city.js', 'intimacy-visits.js', 'retaliation.js', 'romance-journeys-court.js', 'romance-journeys-city.js', 'romance-motives.js', 'romance-progression.js', 'authority.js', 'encounters.js', 'continuity.js', 'bonds.js', 'family-drama.js', 'family-exchange.js', 'family.js', 'rivalry.js', 'performance.js', 'atmosphere.js', 'view.js', 'life-view.js', 'guide.js', 'notebook.js', 'input.js', 'soundscape.js', 'reading.js']
+sources = ['story.js', 'save.js', 'game.js', 'seasons.js', 'voices.js', 'futures.js', 'ties.js', 'hearings.js', 'vignettes.js', 'afterhours.js', 'crossings.js', 'rounds.js', 'threads.js', 'ventures.js', 'petitions.js', 'life.js', 'additional.js', 'story-weave.js', 'dossiers-court.js', 'dossiers-city.js', 'intimacy-visits.js', 'retaliation.js', 'romance-journeys-court.js', 'romance-journeys-city.js', 'romance-motives.js', 'romance-progression.js', 'authority.js', 'encounters.js', 'continuity.js', 'bonds.js', 'family-drama.js', 'family-exchange.js', 'family.js', 'family-scenes.js', 'rivalry.js', 'date-stories.js', 'date-moments.js', 'date-replies.js', 'date-affinity.js', 'date-gifts.js', 'date-scene.js', 'date-skills.js', 'date-conflicts.js', 'date-levels.js', 'date-flirt.js', 'performance.js', 'atmosphere.js', 'view.js', 'life-view.js', 'guide.js', 'notebook.js', 'investigation.js', 'input.js', 'soundscape.js', 'reading.js']
 images = ['assets/generated/scenes/' + scene + '.webp' for scene in
           ('scene-arrival','scene-ledger','scene-rain','scene-water',
            'scene-council','hero-frost-canal','vault')]
@@ -27,7 +27,14 @@ images.extend('assets/light/' + scene + '.webp' for scene in
                'scene-council','hero-frost-canal','vault'))
 portraits = ('rong','luo','qiu','ji','yan','mei','bo','du','pei','xu','shao','wen','shen','lu','he')
 images.extend(f'assets/distinct/{person}.webp' for person in portraits)
-images.extend(f'assets/distinct/{person}-{mood}.webp' for person in ('rong','luo','ji','qiu','yan') for mood in ('warm','guarded'))
+images.extend(f'assets/distinct/{person}-{mood}.webp' for person in ('rong','luo','ji') for mood in ('warm','guarded'))
+date_cast = ('lu','shen','he','du','pei','yan','bo','wen','qiu')
+date_portraits = [person for person in date_cast if (asset_root/f'assets/dates/{person}.webp').is_file()]
+images.extend(f'assets/dates/{person}.webp' for person in date_portraits)
+images.extend(name.replace('/distinct/', '/thumbs/') for name in list(images) if '/distinct/' in name)
+images.extend('assets/home/'+person+'.webp' for person in portraits)
+images.extend('assets/night/'+person+'.webp' for person in (*date_cast, 'xu'))
+images.extend('assets/embrace/'+person+'.webp' for person in (*date_cast, 'xu'))
 images.append('assets/unified/city-map.webp')
 family_images = sorted(p.relative_to(asset_root).as_posix() for p in (asset_root/'assets/family').rglob('*.webp'))
 expected_family = {f'assets/family/{person}/{variant}/{stage}.webp'
@@ -72,7 +79,7 @@ with tempfile.TemporaryDirectory(dir=out) as work:
         hashed=hashlib.sha256((dst/file).read_bytes()).hexdigest()[:10]+'-'+file
         (dst/file).rename(dst/hashed)
         html=html.replace('"'+file+'"','"'+hashed+'"')
-    html=html.replace('<head>', '<head>\n<meta name="robots" content="noindex,nofollow">')
+    html=html.replace('<head>', '<head data-date-portraits="'+' '.join(date_portraits)+'">\n<meta name="robots" content="noindex,nofollow">')
     (dst/'index.html').write_text(html)
     (dst/'.nojekyll').touch()
     paths = sorted(p for p in dst.rglob('*') if p.is_file())
@@ -80,7 +87,11 @@ with tempfile.TemporaryDirectory(dir=out) as work:
     if folder.exists():
         old_names={str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file()}
         import re
-        assert all(n in files+['.nojekyll','index.html'] or re.fullmatch('[0-9a-f]{10}-(game[.]js|style[.]css)',n) for n in old_names)
+        # Builds prior to the new portraits included four obsolete expressions.
+        previous_art={f'assets/distinct/{person}-{mood}.webp' for person in ('yan','qiu') for mood in ('warm','guarded')}
+        previous_art.update(f'assets/dates/{person}.webp' for person in date_cast)
+        allowed=set(files)|previous_art|{'.nojekyll','index.html'}
+        assert all(n in allowed or re.fullmatch('[0-9a-f]{10}-(game[.]js|style[.]css)',n) for n in old_names)
         shutil.rmtree(folder)
     with zipfile.ZipFile(bundle,'w',zipfile.ZIP_DEFLATED) as z:
         for p in paths:
