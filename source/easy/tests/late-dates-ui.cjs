@@ -1,4 +1,5 @@
 const {chromium,webkit}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
+const assets=fs.existsSync('release-assets.json')?JSON.parse(fs.readFileSync('release-assets.json','utf8')).asset_base:'.';
 const root=process.env.TEST_URL||'http://127.0.0.1:4279/';
 const dir='output/relationship-review/'+(process.env.RUN||'release4')+'/late';
 const version=new URL(root).pathname.match(/\/v(\d+)\//);
@@ -28,7 +29,7 @@ fs.mkdirSync(dir,{recursive:true});
     };
     const pick=async text=>{await p.locator('#folio [data-do=life-pick]').filter({hasText:text}).first().tap();await p.locator('[data-do=date-pick]').first().waitFor()};
     await load();await pick('敲门暗号');await shot(id,'home');await beat(1);await beat(0);await beat(-1);
-    if(!fs.existsSync('assets/night/'+id+'.webp'))continue;
+    if(!fs.existsSync(assets+'/assets/night/'+id+'.webp'))continue;
     await load();await pick('单独见面');await shot(id,'night');await beat(0);await shot(id,'embrace');
     if(id==='lu'){await p.reload({waitUntil:'domcontentloaded'});await shot(id,'embrace')}
     await tap('[data-illustration]');await p.locator('dialog.art-view img').evaluate(e=>e.decode());await tap('.art-dismiss');

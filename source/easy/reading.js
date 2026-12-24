@@ -257,6 +257,7 @@
   }
  }
  function identify(body){
+  if(body.querySelector(':scope > .row[data-key^="power:"],:scope > .row[data-key^="court:"]'))return 'court';
   if(body.querySelector('[data-do=life-pick],[data-do=choose]'))return 'choice';
   if(body.querySelector('.consequence'))return 'receipt';
   if(body.querySelector('[data-key=rest],[data-key=work]')&&!body.querySelector('[data-key=skills]'))return 'agenda';
@@ -269,7 +270,7 @@
   return 'other';
  }
  function handleOverflow(body,page){
-  if(!['choice','receipt','agenda','atlas','office','talent','roster','profile'].includes(page))return;
+  if(!['court','choice','receipt','agenda','atlas','office','talent','roster','profile'].includes(page))return;
   const paper=body.parentElement, more=make('button','more-below');
   more.type='button';
   more.hidden=true;
@@ -284,7 +285,8 @@
    }
    const remaining=body.scrollHeight-body.scrollTop-body.clientHeight;
    const needed=body.scrollHeight-body.clientHeight-(more.hidden?0:more.offsetHeight)>4;
-   const label='向下看更多　↓';
+   const next=page==='court'?rows.filter(r=>r.dataset.key?.startsWith('court:')&&r.style.getPropertyValue('--portrait')&&r.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom+1).length:0;
+   const label=next?'还有 '+next+' 人　↓':'向下看更多　↓';
    const text=remaining<=4?'回到开头　↑':label;
    if(more.textContent!==text)more.textContent=text;
    more.hidden=!needed;
@@ -320,9 +322,13 @@
   book.dataset.leaf=page;
   book.classList.toggle('in-scene',page==='choice'||page==='receipt');
   const cap=book.querySelector('.cap');
+  if(page==='court'){
+   const back=body.querySelector(':scope > .alt[data-key]');
+   if(back){back.className='court-back';back.textContent='‹ 返回';cap.prepend(back)}
+  }
   const c=inLife()?state.life:null;
   const [type,person]=(page==='choice'?c?.open||'':page==='receipt'?c?.previous?.key||'':'').split(':');
-  const theme=['love','visit','letter','arc','reckoning','intimate','trouble','errand-trouble','rumor'].includes(type)?personalScenes[person]:null;
+  const theme=['court','love','visit','letter','arc','reckoning','intimate','trouble','errand-trouble','rumor'].includes(type)?personalScenes[person]:null;
   if(theme){
    book.dataset.tone=person;
    book.style.setProperty('--thread-color',theme[1]);
@@ -401,6 +407,7 @@
   career:'M8 3h8l4 5v13H4V8ZM12 3V1m-4 9h8m-8 4h8m-8 4h4',
   world:'M3 18V6a2 2 0 0 1 4 0v12a2 2 0 1 1-4 0ZM7 6h10M7 18h10m0 0V6a2 2 0 0 1 4 0v12a2 2 0 1 1-4 0Zm-7-8h4m-4 4h3',
   affairs:'M2 5h20v14H2ZM2 6l10 8L22 6M3 18l6-6m6 0 6 6',
+  power:'M5 11h14v8H5z M8 11V7a4 4 0 0 1 8 0v4 M3 21h18',
   menu:'M3 5h18v16H3ZM7 2v6m10-6v6M3 10h18M7 14h2m4 0h4m-10 3h2',
   intentions:'M4 22V3q4-2 8 0t8 0v11q-4 2-8 0t-8 0',
   shift:'M2 8h20L12 2zM3 20h18M5 17h14M7 8v9m5-9v9m5-9v9',
@@ -453,10 +460,10 @@
   }
   const limit=c.perks.nerve?8:6;
   const status=document.createElement('div');status.className='hud-status';
-  career.className='hud-office';career.replaceChildren(mark('career'),officeTitle()+' ›');
+  career.className='hud-office';career.replaceChildren(mark('career'),(c.court?.rank?courtTitle():officeTitle())+' ›');
   status.append(career);
   for(const [k,n] of [['钱',c.money],['技能点',c.points],['怀疑',c.watch+'/'+limit]]){
-   const clickable=k==='技能点'&&regular&&c.job;
+   const clickable=k==='技能点'&&regular&&(c.job||c.points);
    const entry=document.createElement(clickable?'button':'span');
    if(clickable){entry.type='button';entry.dataset.do='life';entry.dataset.key='skills'}
    if(k==='怀疑'&&c.watch>=limit-1)entry.className='hud-risk';
@@ -763,3 +770,21 @@
  }).join('\n');
  document.head.append(css);
 })();
+
+// Review is read-only and sits above the live conversation, preserving focus and scroll.
+folio.addEventListener('click',e=>{
+ if(!e.target.closest('[data-recall]'))return;
+ const x=state.life?.result?.together;
+ if(!x?.dialogue?.length)return;
+ const panel=document.createElement('dialog');
+ panel.className='scene-transcript';panel.setAttribute('aria-label','回看对话');
+ const heading=document.createElement('header'),done=document.createElement('button');
+ heading.textContent=correspondents[x.id][0]+' · '+x.title;
+ done.type='button';done.textContent='回到此刻';done.autofocus=true;
+ heading.append(done);panel.append(heading);
+ const append=(line,style)=>{const p=document.createElement('p');p.textContent=line;p.className=style;panel.append(p)};
+ for(const turn of x.dialogue){append(turn.line,'said');append(turn.choice,'chosen')}
+ append(x.text,'said');
+ panel.onclose=()=>panel.remove();done.onclick=()=>panel.close();
+ document.body.append(panel);panel.showModal();
+});

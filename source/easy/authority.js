@@ -45,6 +45,7 @@ function authoritySources(){
  const c=state.life,f=c.flags||{},out=[];
  if(f.knownPrint)out.push({id:'print',label:'亲耳听过的木印领钱说明'});
  if(f.checkedStamp)out.push({id:'stamp',label:'已经亲自核对的木印查验'});
+ if(c.caseTrail?.grain?.declarations)out.push({id:'families',label:'南埠两家各自签过的领米证词'});
  if(f.fareSlip)out.push({id:'fare',label:'已经取得的轿钱收据'});
  if(f.sealProof)out.push({id:'seal',label:'已经留下的改印凭据'});
  if(c.reckon?.rong==='signed')out.push({id:'rong',label:'容砚秋已经亲笔确认的说明'});

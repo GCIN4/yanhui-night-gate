@@ -27,6 +27,7 @@ function finishLifeChapter(path){
   body=(person==='record'?'姐姐的死因已经另立一卷，领尸栏也终于写上你的本名。粮船旧案仍可接着查，陪你查过的人也不会因案卷合上便离开。':enterprises[person].helper+'来同你核对了接下来的安排。眼前这桩事办成了，还得有人将它一日一日料理下去。')+'\n你把新收到的纸放进手记，回去继续原来的生活。';
  }
  if(kind==='friend'&&name){title='同路的人';body=name+'答应同你往来照应。你们先对过下回见面的时辰，再将住处和行李说清。这段约定记下了，亲友、营生与家中的日子也仍在继续。'}
+ if(c.court?.rank)body+='\n'+(c.court.rank===4?'你已退居幕后，案头仍搁着等你批的荐帖。':'门外有人候着呈帖，称你一声“'+courtTitle()+'”。');
  const outcome={id:'chapter-'+((c.chapterSerial||0)+1),path,title,body,season:c.s};
  c.chapterSerial=(c.chapterSerial||0)+1;(c.chapterOutcomes??=[]).push(outcome);
  c.path=path;c.lastChapter=outcome.id;c.open=null;

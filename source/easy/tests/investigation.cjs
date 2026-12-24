@@ -125,5 +125,15 @@ vm.runInNewContext(src+'\nlet state,atTitle=false;const escapeHTML=String,button
  assert(isLover('lu'));
  bill(1,1,0);yard('lu',1,true);tea('lu',2);
  assert(c().journal.at(-1).text.includes('含章给你腾了半条凳'));
+ fresh();
+ for(const choices of [[0,0],[1],[0,1]]){
+  open('court:shen');pick(0);for(const choice of choices)assert(advanceDate(choice));assert(advanceDate(-1));advance();
+ }
+ season();bill(0,0,0);yard('shen',0,true);tea('shen',1);
+ open(grain);pick(a=>a.investigate?.route==='craft');pick(0);pick('另写证词');advance();
+ assert(c().caseTrail.grain.declarations);assert(caseNotes().includes('两份证词'));
+ season();open(reply);pick(0);pick(0);advance();
+ assert.equal(threadOffer('shen').part,'reckon');open('court:shen');pick(0);assert(advanceDate(1));assert(advanceDate(-1));advance();
+ assert.equal(threadOffer('shen').part,'settle');
  console.log('PASS investigation',decisions,'choices,',actions,'settlements, 15 companions, solo, hired help, 3 random interruptions, 3 grain outcomes');
 }.toString()+')()',{console,assert,Math:rng,localStorage:{getItem(k){return this[k]},setItem(k,v){this[k]=v}}});

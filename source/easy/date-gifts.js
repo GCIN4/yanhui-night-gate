@@ -32,13 +32,14 @@ function tokenBuy(id){
 }
 function dateBox(){
  const c=state.life;
- const items=Object.keys(dateGifts).filter(id=>loveEntry(id).stage).map(id=>{
+ const items=Object.keys(dateGifts).filter(id=>loveEntry(id).stage||courtHistory(id).letter).map(id=>{
   const r=loveEntry(id),t=r.token,n=correspondents[id][0],g=dateGifts[id],note=dateAffinityNote(id);
-  const picture=r.nights?.some(e=>e.choice===0)?'<button type="button" class="alt" data-illustration="'+id+'">重看那晚的画面</button>':'';
+  const picture=r.nights?.some(e=>e.choice===0&&!e.slow)?'<button type="button" class="alt" data-illustration="'+id+'">重看那晚的画面</button>':'';
+  if(!r.stage)return '<details class="records"><summary>'+n+' · 办差时的来信</summary>'+threadMemory(id)+'</details>';
   const can=lifeReady('love:'+id)&&!['friend','left'].includes(r.stage);
   const action=t?t.used?'已留下回忆':can?'带去约会':'留待下次见面':!loveOpen(id)?'暂时联系不上':c.money>=2?'向本人买 · 2 钱':'还差 '+(2-c.money)+' 钱';
   return '<details class="records"><summary>'+n+' · '+g[0]+(t?'（'+(t.from==='gift'?'赠礼':'买下')+'）':'')+'</summary><p>'+g[1]+'</p>'+
-   picture+(note?'<p>来信　'+escapeHTML(note)+'</p>':'')+(t?.memory?'<p>'+escapeHTML(t.memory)+'</p>':'')+
+   picture+(typeof threadMemory==='function'?threadMemory(id):'')+(note?'<p>来信　'+escapeHTML(note)+'</p>':'')+(t?.memory?'<p>'+escapeHTML(t.memory)+'</p>':'')+
    (t?.used?'':'<p>相见时可选「'+dateMoments[id][0]+'」。</p>')+
    (t&&can&&!t.used?lbutton('love:'+id,action,'答应邀约才用行动'):!t&&loveOpen(id)&&c.money>=2?button('token-buy',action,'','row','data-key="'+id+'"'):'<small>'+action+'</small>')+'</details>';
  }).join('');

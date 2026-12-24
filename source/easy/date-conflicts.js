@@ -39,16 +39,16 @@ const dateHouseholds={
  he:['林掌柜','林掌柜自己带来一纸约书。铺里的银钱不拿来贴家用，三人各自住，各自有钥匙。贺行舟在见证人面前认下这门亲，留了一份约书给你。','林掌柜来取旧货票，顺道捎来一包新茶。行舟让你先挑，问起下回三人碰面的日子。'],
  pei:['顾蘅','顾蘅当面定了条款，女塾由她自己管，谁也不能替她动用嫁资。数日后王府纳她入门。令仪将三人各自写定的约定誊好，一人送了一份。','顾蘅送来一张女塾的开课帖。令仪把帖子递给你，问你要不要同他去听第一堂课。']
 };
-function noteDateReply(id,index){
+function noteDateReply(id,intent){
  const c=state.life,x=c?.result?.together;
- if(!c?.easy||![0,1,2].includes(index)||x?.id!==id||x.replyCounted||!isLover(id)||!loveOpen(id)||!Object.hasOwn(dateConcerns,id))return;
+ if(!c?.easy||!['listen','avoid'].includes(intent)||x?.id!==id||x.replyCounted||!isLover(id)||!loveOpen(id)||!Object.hasOwn(dateConcerns,id))return;
  x.replyCounted=true;
  const p=romanceRecord(id);
- if(index!==2){delete p.distantReply;return}
+ if(intent!=='avoid'){delete p.distantReply;return}
  if(p.tension||p.dateTalk||p.talkSettled||p.secondHouse||secretPairs().some(q=>q.hurt||q.waiting))return;
  const old=p.distantReply;
- p.distantReply={season:c.s};
- if(!old||!(p.dateGap>=2||p.repairs>0))return;
+ p.distantReply={season:c.s,explicit:true};
+ if(!old?.explicit||!(p.dateGap>=2||p.repairs>0))return;
  const cause=p.dateGap>=2?'距你们上次相约已隔了 '+p.dateGap+' 季。':'你们先前为一件事闹过别扭，后来才说开。';
  const name=correspondents[id][0],proposal=dateHouseholds[id]?'想谈纳妾的事':'想谈分开的事';
  // Wait until the current scene has closed so its portrait and replies stay consistent.

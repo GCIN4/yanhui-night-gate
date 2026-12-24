@@ -15,6 +15,7 @@ function moodFor(id){
 function dailyStep(){
  const c=state.life,j=working(),o=offices[c.job],id=c.intent;
  const link=(key,label,short,reason)=>({key,label,short,reason});
+ if(id==='court')return courtStep();
  if(id==='record'&&built(id)&&c.companion&&loveOpen(c.companion))return link('love:'+c.companion,'约'+correspondents[c.companion][0]+'单独见面','约'+correspondents[c.companion][0],'姐姐的死因查清了。要不要和'+correspondents[c.companion][0]+'单独见一面？');
  if(id==='romance'&&c.quarrel?.hurt)return romanceNextStep();
  if(id==='romance')return (typeof familyPrompt==='function'&&familyPrompt())||romanceNextStep();
@@ -66,6 +67,7 @@ function dailyChoices(){
  const trades=Object.keys(enterprises).filter(runAvailable).map(id=>ventures[id].short);
  const offers=[extra?'私活':null,...trades].filter(Boolean);
  lifeSheet('这季还能做 '+(4-c.used)+' 件事','<p>'+currentPurpose()+'</p>'+
+ lbutton('power','争权与用人')+
  (c.intent==='romance'?lbutton('romances','约会或换个人见','见面、表白、私会或分手'):'')+
  lbutton('shift',task.label,task.reason)+
  (c.intent!=='romance'?lbutton('romances','约会','认识心仪的人，或再约一次'):'')+
@@ -124,13 +126,17 @@ function seasonButtons(){
 function nextStep(){
  const c=state.life;
  if((!c.job&&!c.registered)||c.hearing||c.used>=4||(c.s>=12&&!c.extended))return;
+ if(c.result&&c.previous?.key?.startsWith('family:request-'))return {key:'family:child:'+c.previous.key.slice('family:request-'.length),label:'回到孩子身边',short:'看孩子',reason:'看看孩子接下来想做什么。'};
  if(c.result&&c.previous?.key?.startsWith('family:scene-'))return {key:'family:child:'+c.previous.key.slice(13),label:'回到孩子身边',short:'看孩子',reason:'看看今天留下的回忆。'};
  const trouble=troubleHint();if(trouble)return trouble;
  if(c.quarrel?.hurt)return romanceNextStep();
  const [prev,who]=(c.previous?.key||'').split(':');
+ if(c.easy&&prev==='court'&&!c.encounter)return courtStep();
  if(c.easy&&!c.encounter&&['love','intimate'].includes(prev)&&loveOpen(who)&&['met','private','public'].includes(loveEntry(who).stage)){
   const name=correspondents[who][0];
-  return {key:'love:'+who,label:romanceRead(who).tension?'和'+name+'把话说开':'再约'+name,short:'继续相约',reason:'看看下次见面能做什么。'};
+  const offer=typeof threadOffer==='function'&&threadOffer(who);
+  if(offer&&offer.part!=='start')return {key:'love:'+who,label:(offer.label.includes(name)?offer.label:name+' · '+offer.label)+(offer.free?' · 免费':' · 1 次行动'),short:'再见'+name,reason:threadHint(who)};
+  return {key:'love:'+who,label:romanceRead(who).tension?'和'+name+'把话说开':'再约'+name,short:'继续相约',reason:dateLevelHint(who)};
  }
  const family=typeof familyPrompt==='function'&&familyPrompt();if(family?.key==='family:home')return family;
  const [type,id]=(c.previous?.key||'').split(':');
@@ -174,7 +180,7 @@ function nextStep(){
 }
 function currentLifeScene(){
  const c=state.life;
- if(c.easy&&!c.flags.intro)return {place:'arrival',face:'rong',title:'姐姐的报丧帖',body:'你二十二岁，从北渠进京来领姐姐的遗物。七天前，县衙报她落水身亡。账房却说，今早她还来领过钱。',say:'“先别签字认领。”容砚秋把报丧帖推回来，“账要核，今晚也得有个住处。”',who:'外院女官 · 容砚秋'};
+ if(c.easy&&!c.flags.intro)return {place:rankScene('bid','arrival'),face:'rong',title:'那把椅子空了',body:'姐姐的死讯传到北渠，才七天。你赶到京城领她的遗物，账房却说，她今早刚来领过钱。',say:'“别等了。尚宫病了，能替你做主的掌事还没选出来。”容砚秋催你按手印。你望向堂上那把空椅子。',who:'外院女官 · 容砚秋'};
  if(!c.flags.intro)return {place:'arrival',face:'rong',title:'谁领了姐姐的工钱？',body:'七天前，官府来报，姐姐在宫里落水身亡。你来领抚恤金，账房却说，姐姐今早还来领过工钱。',say:'“你姐是哪只手受过伤？先别告诉他。翻开簿子，自己瞧。”',who:'容砚秋 · 引路女官',verb:'翻开领钱簿',action:'first'};
  if(!c.job&&!c.registered)return {place:'arrival',face:'rong',title:'先安顿住处',body:'账簿的事有了头绪。你想在京里多留一阵，先定今晚住哪里。客居南埠不必入职，想另领工钱，也能挑差事。',say:'“先有个收信的地方。你姐姐的账不会因你住在河边就不让你查。”',who:'容砚秋',verb:'看看住处和差事',action:'register'};
  if(c.hearing){
@@ -182,6 +188,10 @@ function currentLifeScene(){
   return {place:h.background,face:h.face,title:h.title,body:c.hearing==='print'?'罗绾青的娘来找你。她说她知道谁拿了姐姐的工钱。':c.hearing==='stamp'?'棺材铺的伙计送来一块木头，上面刻着姐姐的指纹。':'有人带来一只旧碗，想和你说说当年谁来领过粥。',who:'待查的事',say:'先听听对方怎么说，再决定帮谁。',verb:'查看证据',action:'hearing:'+c.hearing};
  }
  if(c.s===12&&!c.extended)return {place:'arrival',face:'rong',title:'内廷来了一封传召',body:'你进京已满三年。内廷重核归字号粮案，要请抄账人的亲属出庭。去听一听、就此离京，或继续过眼前的日子，都由你定。',say:'“来京时你想领回姐姐的东西。如今还有什么非拿不可的，你想清楚再答。”',who:'容砚秋',verb:'看过传召，再决定',action:'cross'};
+ if(c.easy&&c.intent==='court'&&c.used<4){
+  const p=courtRead(),step=nextStep()||courtStep(),actor=p.last&&loveOpen(p.last)?p.last:null;
+  return {place:actor?'place-'+actor:rankScene('bid'),face:actor,title:courtTitle(),body:sceneRecall(c.last)||'宫门口挤满了来求缺的人。谁会第一个替你开门？',who:'下一步',say:step.reason,quick:[step.reason,step.short,step.key],action:'power',verb:'争权与用人'};
+ }
  const [place,id,title,intro]=(c.extended?laterStory():seasonalStories[c.s]);
  if(c.used>=4&&c.easy)return {place,face:id,title:'这季的事做完了',body:intro,say:closeWarnings()||'可以先看看。直接过季就不插手这件事。',who:'季末',action:'season'};
  if(c.used>=4)return {place,face:id,title,body:intro,say:'这一季的日程已经结束。处理完这件事，就能领工钱、过下一季。',who:'季末',verb:'查看这件事',action:'season'};
@@ -231,12 +241,13 @@ function weatherLife(){
 function renderLife(){
  const c=state.life,s=currentLifeScene(),busySeason=(c.s>=12&&!c.extended)||c.used>=4;
  document.body.dataset.mode='play';
- const key=c.result?c.background:s.place, face=c.result?c.face:s.face;
+ const official=c.result&&c.previous?.key?.startsWith('court:');
+ const key=official?(c.face?'place-'+c.face:rankScene(['bid','steward','council','regent','council'][courtRead().rank])):c.result?c.background:s.place, face=c.result?c.face:s.face;
  scenery(key,face||null);
  const mail=letterKey(),quick=s.quick;
  const forced=c.result?'receipt':s.action;
  const actions=c.easy&&!c.flags.intro&&!c.result?
- button('life','先找落脚处','','vermilion','data-key="register"')+button('life','翻开领钱簿','','look','data-key="first"'):c.easy&&!c.result&&!c.hearing&&c.used===4?seasonButtons():c.easy&&quick&&!c.result?
+ button('life','留下，选条出路','','vermilion','data-key="register"')+button('life','翻开领钱簿','','look','data-key="first"'):c.easy&&!c.result&&!c.hearing&&c.used===4?seasonButtons():c.easy&&quick&&!c.result?
  button('life',quick[1],'','vermilion','data-key="'+quick[2]+'"')+button('life',quick[2]==='menu'?'换个目标':'换个安排','','look','data-key="'+(quick[2]==='menu'?'intentions':'menu')+'"'):null;
  const money=(c.job||c.registered)?'<button data-do="life" data-key="career" class="office-label">'+officeTitle()+'　·　'+c.money+' 钱　›</button>':'';
  const seasonShown=c.result?.stamp||(c.hearing==='print'||c.hearing==='stamp'?dateName((c.hearingAt?.[c.hearing]??c.s)-1):c.hearing==='bowl'&&c.s===12&&!c.extended?dateName(11):null);
@@ -251,7 +262,7 @@ function renderLife(){
 }
 function lbutton(key,title,hint='',disabled=false){
  const [cmd,id]=key.split(':');
- const portrait=(cmd==='person'||cmd==='love')&&hasPerformance(id)?' style="--thread-color:'+personalScenes[id][1]+';--thread-ink:'+personalScenes[id][2]+';--portrait:url('+performanceSrc(id,moodFor(id)).replace('/distinct/','/thumbs/')+')"':'';
+ const portrait=(cmd==='person'||cmd==='love'||cmd==='court'&&Object.hasOwn(courtVoices,id))&&hasPerformance(id)?' style="--thread-color:'+personalScenes[id][1]+';--thread-ink:'+personalScenes[id][2]+';--portrait:url('+performanceSrc(id,moodFor(id)).replace('/distinct/','/thumbs/')+')"':'';
  return button('life','<span>'+title+(hint?'<small>'+hint+'</small>':'')+'</span><b>›</b>','','row','data-key="'+key+'" '+portrait+(disabled?' disabled':''));
 }
 const lifeBack=key=>button('life','返回','','alt','data-key="'+key+'"');
@@ -273,7 +284,7 @@ function lifeMenu(){
 }
 function officeSheet(){
  const c=state.life;
- if(!c.job)return lifeSheet('在京身份','<h3>'+escapeHTML(state.name)+' · '+c.money+' 钱</h3><p>'+ORIGINS[state.origin].label+'。'+(c.registered?'客居南埠，日常零工抵食宿，目前没有接受官署差事。':'来认领姐姐遗物，尚未安顿。')+'</p>'+lbutton('job','想另领工钱，先选差事','先看内容，选定才入职')+lbutton('world','重读来京缘由和出入规矩')+authorityLinksHTML()+guideButton(),true);
+ if(!c.job)return lifeSheet('在京身份','<h3>'+escapeHTML(state.name)+' · '+c.money+' 钱</h3>'+(c.court?.rank?lbutton('power',courtTitle(),courtNext()):'')+(c.points?lbutton('skills','学本事 · '+c.points+' 技能点'): '')+'<p>'+ORIGINS[state.origin].label+'。'+(c.registered?'客居南埠，日常零工抵食宿，目前没有接受官署差事。':'来认领姐姐遗物，尚未安顿。')+'</p>'+lbutton('job','想另领工钱，先选差事','先看内容，选定才入职')+lbutton('world','重读来京缘由和出入规矩')+authorityLinksHTML()+guideButton(),true);
  const j=working(),o=offices[c.job],progress=appointment(c.job),ok=lifeReady('study');
  const next=j.level===3?'已任本署最高职务':'下一职　'+o.titles[j.level+1]+'<br>还需 '+progress.join('、');
  const actions=ok?(hasErrand()?lbutton('errand','有人托你 · '+afterHours[officeTitle()].title,'以'+officeTitle()+'的身份办一件私事'):'')+(eligible()?lbutton('calling','选今后的职业',callings[c.job].map(x=>x[0]).join(' 或 ')):'')+lbutton('study','跟师傅学'+o.art,'自己练不花钱，请师傅教花 2 钱')+lbutton('job','换一份差事','学过的手艺、职位和道具都保留'):'';
@@ -331,10 +342,10 @@ function romanceSheet(){
   const able=lifeReady('love:'+id);
   const label=able?(loveEntry(id).stage?'见'+correspondents[id][0]:t.first):'看'+correspondents[id][0]+'的名册';
   const status=c.invitedLove===id?'送来了邀约':loveStatus(id);
-  const guidance=c.easy&&loveEntry(id).stage?(romanceRead(id).dateTalk?romanceGuidance(id):dateLevelHint(id)):'';
+  const guidance=c.easy&&loveEntry(id).stage?(romanceRead(id).dateTalk?romanceGuidance(id):(courtHistory(id).pending&&threadHint(id)||dateLevelHint(id))):'';
   return lbutton(able?'love:'+id:'person:'+id,label,correspondents[id][1]+' · '+currentAge(id)+' 岁 · '+(loveEntry(id).stage?'亲密度 '+dateLevel(id)+' · '+status+(guidance?'。'+guidance:''):venues[t.place][0]));
  }).join('');
- lifeSheet('想约谁见面？','<p>你来京时二十二岁。想见谁，随时都能再约。'+(!c.job&&!c.registered?'你还没安顿。先选住处或差事，才方便约人见面。':'')+'容砚秋和房东给你指过这些常来外院的人。先捎话相邀，答应赴约才花行动。</p>'+(troubleHint()?lbutton(troubleHint().key,troubleHint().label,troubleHint().reason):'')+(incomingHint(true)?lbutton(incomingHint(true).key,incomingHint(true).label,incomingHint(true).reason):'')+(typeof familyButton==='function'?familyButton():'')+((c.job||c.registered)&&Object.keys(courtships).filter(rivalEligible).length>=2?rivalryLink():'')+(c.s>=4&&Object.keys(courtships).some(loveEndAllowed)?lbutton('early','商量相伴离宫','把这一段生活定下来，之后仍可继续当前存档'):'')+(!c.registered&&!c.job?lbutton('register','先找落脚处','借住南埠或另挑差事'):'')+lbutton('date-box','信物匣 · 买东西、读来信','带信物赴约，触发专属互动')+links+lifeBack('people'),true);
+ lifeSheet('想约谁见面？','<p>想约谁，就给谁捎句话。'+(!c.job&&!c.registered?'你还没安顿。先选住处或差事，才方便约人见面。':'')+'先看邀约，赴约才花行动。可以同时和几人往来。</p>'+(troubleHint()?lbutton(troubleHint().key,troubleHint().label,troubleHint().reason):'')+(incomingHint(true)?lbutton(incomingHint(true).key,incomingHint(true).label,incomingHint(true).reason):'')+(typeof familyButton==='function'?familyButton():'')+((c.job||c.registered)&&Object.keys(courtships).filter(rivalEligible).length>=2?rivalryLink():'')+(c.s>=4&&Object.keys(courtships).some(loveEndAllowed)?lbutton('early','商量相伴离宫','把这一段生活定下来，之后仍可继续当前存档'):'')+(!c.registered&&!c.job?lbutton('register','先找落脚处','借住南埠或另挑差事'):'')+lbutton('date-box','信物匣 · 买东西、读来信','带信物赴约，触发专属互动')+links+lifeBack('people'),true);
 }
 
 function contactSheet(id){
@@ -353,6 +364,7 @@ function contactSheet(id){
  const loveLink=c.easy&&Object.hasOwn(courtships,id)?(lifeReady('love:'+id)?lbutton('love:'+id,loveEntry(id).stage?'和'+p[0]+'谈感情':courtships[id].first,'来京时你二十二岁，对方'+courtships[id].age+'岁 · '+loveStatus(id)):loveEntry(id).stage?'<p>'+loveStatus(id)+'</p>':''):'';
  const stateText=b.betrayed?'你们自此断了往来。':b.step===2?p[6]+' · 限'+dateName(b.due):b.step===3?p[7]:b.step===4?(b.breach==='sold'?soldConfidence[id]:p[8]):b.step===5?(b.delegated?'你花了两钱托人办完这件事。':'你们已把旧话说开。'):p[4];
  lifeSheet(p[0],'<div class="profile">'+picture+'<div><h3>'+(alive?job?.role||p[1]:'故人 · '+p[1])+'</h3><p>'+venues[p[2]][0]+' · 好感 '+b.like+'</p></div></div><p>'+escapeHTML(final||stateText)+'</p>'+notes+loveLink+
+ (c.easy&&!night&&lifeReady('court:'+id)?lbutton('court:'+id,threadOffer(id).label,threadOffer(id).free?'接着上次的话 · 免费':'和'+p[0]+'办事 · 1 次行动'):'')+
  (c.night&&state.flags.spentFavor===id?'<p>今夜受托于你。</p>':'')+
  (c.flags.partner===id?'<p>'+(c.promiseEnd||'你们约好，往后要一起过日子。')+'</p>':'')+
  (c.letters?.[id]?.choice!=null&&npcAlive(id)?'<h4>信后</h4><p>'+letterAftermath(id)+'</p>':'')+
@@ -412,8 +424,11 @@ function showLifeEvent(){
  }
  if(!c.open)return;
  const d=lifeOptions();
- if(d.face){
-  scenery(d.background,d.face);
+ if(c.open.startsWith('court:')&&!d.face){
+  const level=c.open==='court:rise'?courtRead().rank+1:courtRead().rank;
+  scenery(rankScene(['bid','steward','council','regent','council'][level]),null);
+ }else if(d.face){
+  scenery(c.open==='register'?rankScene('bid','arrival'):c.open.startsWith('court:')?'place-'+d.face:d.background,d.face);
   weatherLife();syncSoundScene();
  }
  if(!c.easy&&c.s===11&&c.open.startsWith('venture:')){
@@ -421,8 +436,9 @@ function showLifeEvent(){
   const need=stage==='ready'?1:stage?2:3;
   if(need>4-c.used)d.body='三年期满前只剩 '+(4-c.used)+' 次行动。这件事至少还要 '+need+' 次，来不及办完。\n'+d.body;
  }
- const portrait=d.face&&c.open!=='first'?'<span class="headshot"><img class="acting" src="'+performanceSrc(d.face,moodFor(d.face))+'" alt=""></span>':'';
- const choices=d.options.map((o,i)=>({o,i})).sort((a,b)=>c.easy?Number(!!a.o.locked)-Number(!!b.o.locked):0).map(({o,i})=>button('life-pick','<i class="door"><i></i><i></i></i><span>'+o.title+'<small>'+(o.locked||o.hint)+'</small></span><b>›</b>','','row','data-index="'+i+'" '+(o.tool?'data-secret ':'')+(o.locked?'disabled':''))).join('');
+ const kid=c.open.startsWith('family:request-')&&familyChildren().find(ch=>ch.id===c.open.slice('family:request-'.length));
+ const portrait=kid?'<span class="headshot"><img class="acting" src="'+childPortraitSrc(kid)+'" alt=""></span>':d.face&&c.open!=='first'?'<span class="headshot"><img class="acting" src="'+performanceSrc(d.face,moodFor(d.face))+'" alt=""></span>':'';
+ const choices=d.options.map((o,i)=>({o,i})).sort((a,b)=>c.easy?Number(!!a.o.locked)-Number(!!b.o.locked):0).map(({o,i})=>button('life-pick','<i class="door"><i></i><i></i></i><span>'+o.title+'<small>'+(o.locked||o.hint)+'</small></span><b>›</b>','','row','data-index="'+i+'" '+(o.thread?'data-thread="'+o.thread+'" ':'')+(o.tool?'data-secret ':'')+(o.locked?'disabled':''))).join('');
  const site=c.open.startsWith('site:')?c.open.slice(5):null;
  if(site){
   const shop=site==='market'?lbutton('shop','买东西','先看价钱，买下才花 1 次行动'):'';
@@ -482,6 +498,7 @@ function lifeClick(key){
   case 'later':postponeHearing();go();break;
   case 'resume-hearing':{const c=state.life;if(c.pendingHearings?.includes(id)&&!c.result){c.hearing=id;c.open='hearing:'+id;saveState();showLifeEvent()}break}
   case 'rivals':rivalrySheet(id);break;
+  case 'power':courtSheet(id);break;
   case 'romances':romanceSheet();break;
   case 'people':peopleSheet();break;
   case 'person':contactSheet(id);break;
@@ -501,7 +518,7 @@ function rollOfLife(){
  if(!state.life)return '';
  const c=state.life;
  const extra=enterpriseFates()+(c.promiseEnd?'<h4>相守之约</h4><p>'+c.promiseEnd+'</p>':'')+(c.lastLetters||[]).map(t=>'<p>'+t+'</p>').join('');
- const dear=Object.keys(c.loves||{}).map(id=>'<h4>'+correspondents[id][0]+' · 情意</h4><p>'+loveAfter(id,c.path?.startsWith('love:')?c.path.slice(5):null)+'</p>').join('');
+ const dear=Object.keys(c.loves||{}).filter(id=>loveEntry(id).stage).map(id=>'<h4>'+correspondents[id][0]+' · 情意</h4><p>'+loveAfter(id,c.path?.startsWith('love:')?c.path.slice(5):null)+'</p>').join('');
  return extra+dear+(typeof rivalryAfter==='function'?rivalryAfter():'')+Object.entries(correspondents).map(([id,p])=>{
   const after=currentCareer(id);
   if(mainCast.includes(id))return after&&!bondOf(id).betrayed?'<p>'+p[0]+'留下的事　'+after.ending+'</p>':'';
@@ -524,7 +541,7 @@ function ventureSheet(){
 function intentionSheet(){
  const c=state.life;
  if(c.easy)return lifeSheet('你想做什么？','<p>只换主画面的提示，不花行动次数，做过的事都还在。</p>'+
- Object.entries({trade:'升职，接私活',free:'攒 20 钱回北渠安家',folk:'找个朋友一起离宫',romance:'谈场恋爱，约喜欢的人',record:'查姐姐的死因',school:'给孩子们开夜学',clinic:'带药车上门看病',ferry:'开渡船接客',none:'自己安排，不定目标'}).map(([id,title])=>lbutton('intent:'+id,(id===c.intent?'✓　':'')+title,ventures[id]?built(id)?enterprises[id]?'每季可回去经营一次':'已经办成':ventureSteps[id][c.plans?.[id]?.stage==='ready'?2:c.plans?.[id]?1:0]:id==='free'?'已有 '+c.money+' 钱，够 20 钱可带着安家':'',id==='record'&&built(id))).join('')+lifeBack('menu'),true);
+ Object.entries({court:'争掌印，自己决定谁上位',trade:'升职，接私活',free:'攒 20 钱回北渠安家',folk:'找个朋友一起离宫',romance:'谈场恋爱，约喜欢的人',record:'查姐姐的死因',school:'给孩子们开夜学',clinic:'带药车上门看病',ferry:'开渡船接客',none:'自己安排，不定目标'}).map(([id,title])=>lbutton('intent:'+id,(id===c.intent?'✓　':'')+title,ventures[id]?built(id)?enterprises[id]?'每季可回去经营一次':'已经办成':ventureSteps[id][c.plans?.[id]?.stage==='ready'?2:c.plans?.[id]?1:0]:id==='free'?'已有 '+c.money+' 钱，够 20 钱可带着安家':'',id==='record'&&built(id))).join('')+lifeBack('menu'),true);
  lifeSheet('接下来想做什么？','<p>选好后，主画面会告诉你下一步去哪。随时能换，不影响进度。</p>'+
  Object.entries({...Object.fromEntries(Object.keys(ventures).map(id=>[id,planStatus(id)])),trade:'升职，选喜欢的职业',free:'攒够 20 钱回家',folk:'找个愿意一起出宫的人',none:'不定打算，走到哪儿算哪儿'}).map(([k,name])=>lbutton('intent:'+k,(k===c.intent?'✓　':'')+name)).join('')+lifeBack('diary'),true);
 }

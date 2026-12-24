@@ -150,6 +150,10 @@ function familyCanPlan(){const c=normaliseFamily();return (!c.family||c.family.b
 function familyReady(id){
  const c=normaliseFamily();if(!c.easy)return false;
  if(/^(transfer|redeem|contract|exchangeevent)-/.test(id))return typeof familyExchangeReady==='function'&&familyExchangeReady(id);
+ if(id.startsWith('request-')){
+  const q=typeof childRequest==='function'&&childRequest(c.children.find(x=>x.id===id.slice(8)));
+  return !!q&&q.phase!=='wait';
+ }
  if(id.startsWith('scene-'))return typeof familySceneChild==='function'&&!!familySceneChild(id.slice(6));
  const controlled=id.match(/^(guardian|return|visit|career|bring|growth|care|gift|rename|rivalry)-(.+)$/);
  if(controlled){const child=c.children.find(x=>x.id===controlled[2]);if(child&&typeof familyCanControlChild==='function'&&!familyCanControlChild(child))return false}
@@ -195,7 +199,7 @@ function familyButton(){
  const step=familyPregnancyStep(c);
  if(step&&lifeReady('family:home')){const p=familyPrompt();if(p?.key==='family:home')html+=lbutton(p.key,p.label,p.reason)}
  if(!f||f.born){
-  html+=lbutton('family:plan',c.children.length?'再商量要一个孩子':'商量要个孩子','先看对方的想法，选定才花 1 次行动。',!lifeReady('family:plan'));
+  if(familyPartners().length)html+=lbutton('family:plan',c.children.length?'再商量要一个孩子':'商量要个孩子','先看对方的想法，选定才花 1 次行动。',!lifeReady('family:plan'));
   if(!familyFathers().length){const near=familyPartners().sort((a,b)=>intimacy(b)-intimacy(a))[0];if(near)html+='<p>'+familyEscape(familyHint(near))+'</p>'}
  }else html+='<p>'+['你们约好要孩子，下一季会有消息。','已有身孕，预计再过两季出生。','预计下一季出生。'][Math.min(2,c.s-f.start)]+'</p>';
  if(familyAdopters().length)html+=lbutton('family:adopt','和恋人商量领养一个孩子','任何成年恋人都能共同领养，先看再决定。',!lifeReady('family:adopt'));
@@ -205,7 +209,7 @@ function familySheetHTML(){
  const c=normaliseFamily(),f=c.family;
  const intro='<p>一年有四季。孩子从出生那一季起计算年龄，过季会自然长大。查看名册不花行动，也不会催快时间。</p>';
  const pregnancy=f&&!f.born?'<h3>这一胎</h3><p>孩子的父亲是'+familyEscape(correspondents[f.father]?.[0]||'未记名')+'，预计'+dateName(f.birthSeason)+'出生。'+(f.name?'小名已定为'+familyEscape(f.name)+'。':'还没取小名。')+'</p>':'';
- const cards=c.children.map(child=>lbutton('family:child:'+child.id,familyEscape(childName(child))+' · '+childAgeText(child),childStage(child).label+' · '+(typeof hearthActive==='function'&&familyCanControlChild(child)&&hearthActive(child)?'接着过完这半日':child.pending.length?'有 '+child.pending.length+' 段成长经历可看':'看看这季的生活'))).join('');
+ const cards=c.children.map(child=>lbutton('family:child:'+child.id,familyEscape(childName(child))+' · '+childAgeText(child),childStage(child).label+' · '+((typeof childRequestLabel==='function'&&childRequestLabel(child))||(typeof hearthActive==='function'&&familyCanControlChild(child)&&hearthActive(child)?'接着过完这半日':child.pending.length?'有 '+child.pending.length+' 段成长经历可看':'看看这季的生活')))).join('');
  return intro+pregnancy+(cards||'<p>家里还没有已出生的孩子。</p>')+((!f||f.born)?lbutton('family:plan',c.children.length?'再商量要一个孩子':'商量要个孩子','选择成年恋人，先听想法，再决定。',!lifeReady('family:plan')):'')+(familyAdopters().length?lbutton('family:adopt','和恋人商量领养一个孩子','先看看，再决定是否接回家。',!lifeReady('family:adopt')):'')+lifeBack('romances');
 }
 function childSheetHTML(id){
@@ -217,10 +221,11 @@ function childSheetHTML(id){
  const memoir=child.memories.map(m=>'<h4>'+familyEscape(m.title)+' · '+dateName(m.season)+'</h4><p>'+familyEscape(m.text)+'</p>').join('');
  const home=familyChildIsHome(child),adult=childStage(child).id==='adult',guardian=correspondents[child.custody.guardian]?.[0],career=familyChildCareerText(child);
  const parentage=familyParentageContext(child.id),dispute=familyRivalryContext(child.id);
+ const invitation=typeof childRequestLink==='function'?childRequestLink(child):'';
  const parent=child.source==='adopted'?'共同领养 '+familyEscape(correspondents[child.parentId]?.[0]||'未记名')+' · 生父未记载':'父亲 '+father;
- if(typeof familyExchangeActive==='function'&&familyExchangeActive(child))return '<div class="profile">'+art+'<div><h3>'+name+' · '+childAgeText(child)+'</h3><p>'+childStage(child).label+' · '+dateName(child.birthSeason)+'出生</p><p>'+parent+'</p>'+(child.legalName?'<p>登记名 '+familyEscape(child.legalName)+'</p>':'')+'</div></div><p>'+familyEscape(familyExchangeChildText(child))+'</p>'+familyExchangeLinks(child)+'<h4>原有亲缘</h4><p>'+familyEscape(familyKnowledgeText(child))+'</p><details><summary>过往与契约记录 · '+child.memories.length+' 段</summary>'+memoir+'</details>'+lifeBack('family:album');
+ if(typeof familyExchangeActive==='function'&&familyExchangeActive(child))return '<div class="profile">'+art+'<div><h3>'+name+' · '+childAgeText(child)+'</h3><p>'+childStage(child).label+' · '+dateName(child.birthSeason)+'出生</p><p>'+parent+'</p>'+(child.legalName?'<p>登记名 '+familyEscape(child.legalName)+'</p>':'')+'</div></div><p>'+familyEscape(familyExchangeChildText(child))+'</p>'+invitation+familyExchangeLinks(child)+'<h4>原有亲缘</h4><p>'+familyEscape(familyKnowledgeText(child))+'</p><details><summary>过往与契约记录 · '+child.memories.length+' 段</summary>'+memoir+'</details>'+lifeBack('family:album');
  return '<div class="profile">'+art+'<div><h3>'+name+' · '+childAgeText(child)+'</h3><p>'+childStage(child).label+' · '+dateName(child.birthSeason)+(child.source==='adopted'?'以婴儿身份入户':'出生')+'</p><p>'+parent+'</p>'+lbutton('family:rename-'+child.id,adult?'商量换个称呼':'改小名',adult?'和本人说定后改，不花行动':'名字可以自己取，不花行动',typeof familyCanControlChild==='function'&&!familyCanControlChild(child))+'</div></div>'+
- (typeof familySceneLink==='function'?familySceneLink(child):'')+
+ invitation+(typeof familySceneLink==='function'?familySceneLink(child):'')+
  (typeof familyExchangeLinks==='function'?familyExchangeLinks(child):'')+
  '<p>'+childEveryday(child)+'</p><p>你是孩子的母亲。'+(carers.length?'曾一同照料的人有'+familyEscape(carers.join('、'))+'。':'你可以自己照料，也可以请愿意帮忙的人一起来。')+'</p>'+(traits.length?'<p>'+traits.map(familyEscape).join('，')+'。</p>':'')+
  '<h4>这季住在哪里</h4><p>'+(home?'住在你身边。':(childStage(child).id==='adult'?'暂住':'暂托')+'在'+familyEscape(guardian||'原看护人')+'处，自'+dateName(child.custody.since)+'起。')+'</p>'+
@@ -253,7 +258,7 @@ function familyChildCareerText(child){
  if(!plan)return age<24?'还小，先从日常见闻慢慢发现喜欢什么。':'还没定下方向。可以先试学，也可以以后再商量。';
  const route=familyCareers[plan.route];if(!route)return '先前的学艺记录仍保存在名册中。';
  const label={exploring:'正在试学'+route.early,apprentice:'正在拜师学艺 · '+route.apprentice,probation:'正在见习，满四季后正式入行',working:'已经入行 · '+route.role}[plan.phase];
- return label+'。'+(plan.mentor&&correspondents[plan.mentor]?'师长是'+correspondents[plan.mentor][0]+'。':'')+'陪同见习已记 '+(plan.practice||0)+' 季。'+(plan.phase==='working'?'约好每季留 1 钱添家用。':'方向可以再商量，先前学过的事会留在记录里。');
+ return label+'。'+(plan.mentor&&correspondents[plan.mentor]&&npcAlive(plan.mentor)?'师长是'+correspondents[plan.mentor][0]+'。':'')+'陪同见习已记 '+(plan.practice||0)+' 季。'+(plan.phase==='working'?'约好每季留 1 钱添家用。':'方向可以再商量，先前学过的事会留在记录里。');
 }
 function familyGuardianFee(child,id){
  const b=bondOf(id);
@@ -287,23 +292,40 @@ function familyVisitDecision(uid){
   move('坐下来，先听孩子讲完','用 1 次行动，不花钱。',name+'说得东一句西一句，你没有替排好先后。原先担心开口便被问功课的话，也慢慢讲出来。告辞前，你将下回来探望的日子说清，孩子自己又重复了一遍。',{}, {familyAct:'visit:'+uid+':talk'}),
   move('和孩子一起出去走一段','用 1 次行动，不花钱。','你们从门口走到街角，'+name+'给你指新认得的摊子和熟人。回去时你们并肩提着一小袋吃食，'+who+'替开门，问方才哪一段路最热闹。孩子先看你一眼，自己把话接了过去。',{}, {familyAct:'visit:'+uid+':walk'})]);
 }
+// A child gets one chance to spend the samples saved up for a personal interest.
+// The choice is optional. Interest follows lived experience, not the player's job.
+const childAmbitions={
+ ink:['我想写话本。有人等下一回，明日我就有事可做。','书铺拿出一张虫蛀的残页。{n}把纸举到窗下，半晌没说话，忽然拿起笔，在破洞旁画了只张嘴的小虫。'],
+ herb:['我想去药坊。总有人进门喊药名，却没个人先问一句，哪里疼？','{n}替柜上分药纸，先把字抄得大大的。“方才那位婆婆，看小字得把纸贴在鼻子上。”'],
+ tide:['我想知道那些船开到哪里去。总看着人家走，哪天也想自己去一趟。','船行摊开水路图。{n}把竹尺搁在图上，手指沿着浅浅一道蓝线，一直划到纸外头。'],
+ seal:['我想去看城门。要是有人赶着回家，我得知道哪一更还来得及。','木牌排了一桌，{n}翻出磨得最旧的一块。“这块天天有人摸，想必是回家最近的门。”'],
+ craft:['我想自己做把椅子，腿长腿短都能坐的那种。你老坐在门槛上，冬天多凉。','师傅拿来一块翘边的木头。{n}沿着木纹画了两条腿，又翻过面去，画了只打盹的猫。“椅子底下得留它的位置。”']
+};
+function childInclination(ch){
+ if(ch.stage==='adult'||ch.requests?.startedStudy||!Object.keys(ch.requests?.done||{}).length)return '';
+ const trait=Object.entries(ch.traits).filter(([,value])=>value>0).sort((a,b)=>b[1]-a[1])[0]?.[0];
+ return ({learn:'ink',listen:'herb',explore:'tide',choose:'seal',make:'craft'})[trait]||'';
+}
 function familyCareerDecision(uid){
  const child=familyChildren().find(x=>x.id===uid),age=childAgeSeasons(child),name=childName(child),old=child.childCareerPlan;
+ const wish=childInclination(child);
  const opts=Object.entries(familyCareers).map(([route,data])=>{
   let phase=age<48?'exploring':age<72?'apprentice':old?.route===route&&old.phase==='apprentice'&&state.life.s-old.since>=4?'working':'probation';
   if(old?.route===route&&old.phase==='working')phase='working';
-  const material=!!child.hearthMaterials?.[route],cost=(phase==='exploring'?1:2)-(material?1:0);
+  const personal=route===wish,material=!personal&&!!child.hearthMaterials?.[route],cost=(phase==='exploring'?1:2)-(material||personal?1:0);
   const verb={exploring:'试学',apprentice:'拜师学',working:'正式做',probation:'先去见习'}[phase];
-  const hint='用 1 次行动，'+(material?'用留好的材料省 1 钱，':'')+(cost?'花 '+cost+' 钱'+(phase==='exploring'?'备材料。':'备材料与束脩。'):'不花钱。')+(phase==='probation'?'见习四季后正式入行。':phase==='working'?'从下季起，每季留 1 钱添家用。':'以后仍能换方向。');
-  return move(verb+' · '+(phase==='working'?data.role:data.name),hint,name+'先把自己感兴趣的地方说给你听。你没有只看最后能领多少工钱，也一起问过'+(correspondents[data.mentor]?.[0]||'师长')+'平日做些什么。对方将最普通的一件活拿出来，让孩子试了试，才讲起往后要学的规矩。\n'+(phase==='exploring'?'眼下是试学，课余也仍有自己的日子，喜欢或不喜欢都可以往后再说。':phase==='apprentice'?'你们将拜师的日子和课业安排写清，原先学过的本事也不会因此作废。':phase==='probation'?'这门活还没真正做熟，先用四季见习，再正式领差事。开始和结束的日子一并写在纸上。':'原先学过的活计终于能自己做完，孩子同你约好，从下季起每季留下一钱添家用，其余照自己的打算安排。'),{money:-cost},{familyAct:'career:'+uid+':'+route+':'+phase});
+  const hint='用 1 次行动，'+(personal?'孩子自备材料省 1 钱，':material?'用留好的材料省 1 钱，':'')+(cost?'花 '+cost+' 钱'+(phase==='exploring'?'备材料。':'备材料与束脩。'):'不花钱。')+(phase==='probation'?'见习四季后正式入行。':phase==='working'?'从下季起，每季留 1 钱添家用。':'以后仍能换方向。');
+  const response=personal?'“真的？我都备好了！”'+name+'从桌下捧出一只旧布包，解开的手比你还快。':wish?'“那我先试试。原先想学的东西，我可还留着。”'+name+'把旧布包放回原处。':'';
+  const detail=childAmbitions[route][1].replaceAll('{n}',()=>name);
+  return move((personal?'孩子想学 · ':'')+verb+' · '+(phase==='working'?data.role:data.name),hint,response+detail+'\n'+(phase==='exploring'?'眼下是试学，课余也仍有自己的日子，喜欢或不喜欢都可以往后再说。':phase==='apprentice'?'你们将拜师的日子和课业安排写清，原先学过的本事也不会因此作废。':phase==='probation'?'这门活还没真正做熟，先用四季见习，再正式领差事。开始和结束的日子一并写在纸上。':'原先学过的活计终于能自己做完，孩子同你约好，从下季起每季留下一钱添家用，其余照自己的打算安排。'),{money:-cost},{familyAct:'career:'+uid+':'+route+':'+phase});
  });
  opts.push(move('先听想法，这次不定方向','不花行动。','你将看过的几处留在纸上，孩子也添了自己想问的问题。等想清楚，再去试一回。',{}, {familyAct:'later',free:true}));
- return episode('和'+name+'商量以后的路',familyChildCareerText(child)+'\n'+(age<48?'孩子到了能自己看书、跟着学小手艺的年纪。这次选的是课余试学，不会让六岁的孩子直接任职。':age<72?'孩子渐渐有自己的打算。可以选师长，也能在原来的方向上继续学，真正学过的事会留下记录。':'孩子已经成年。学过的方向可以正式入行，没做过的活先见习一年。正式职业会写进名册和后续日常，每季的家用也按约定到账。'),opts);
+ return episode('和'+name+'商量以后的路',familyChildCareerText(child)+'\n'+(wish?name+'说：“'+childAmbitions[wish][0]+'”材料已经备好，头一回学「'+familyCareers[wish].name+'」可省 1 钱。\n':'')+(age<48?'这是课余试学，先挑一门喜欢的，十二岁再拜师。':age<72?'现在可以拜师。学够四季，十八岁就能选这行领工钱。':'拜师已满四季就能入行。新行当先见习一年。入行后每季添一钱家用，还会请你一起办事。'),opts);
 }
 function familyBringDecision(uid){
  const child=familyChildren().find(x=>x.id===uid),on=state.life.accompanyChild!==uid,name=childName(child);
  return episode(on?'下一回当差，一起走':'暂时各做各的事',on?'你同'+name+'说起自己当差的地方，把会见到的人和要做的活讲清。小的孩子先安排在自己看得见的地方，已经会学事的可以在空闲时看看、问问。同行使用你原本那一次当差行动，不另扣一次。':'你将同行的安排暂时收起，孩子原先学过的事仍留在名册，往后想再一起去，也能重新说定。',[
-  move(on?'开启同行，当差时一起去':'暂停同行','不花行动。真正当差后才记录见习。',on?'出门前，你替留好放东西的位置，也让孩子将自己要带的东西收稳。约定的是下一回真正当差，眼下仍各自做完手边的事。':'你们重新说好今日各自在哪里，谁先回家便留一盏灯。',{}, {familyAct:'bring:'+uid+':'+(on?'on':'off'),free:true})]);
+  move(on?'开启同行，当差时一起去':'暂停同行','不花行动。真正当差后才记录见习。',on?'出门前，你替孩子留好放东西的位置，也让孩子将自己要带的东西收稳。约定的是下一回真正当差，眼下仍各自做完手边的事。':'你们重新说好今日各自在哪里，谁先回家便留一盏灯。',{}, {familyAct:'bring:'+uid+':'+(on?'on':'off'),free:true})]);
 }
 function familyWorkContext(){
  const c=state.life,child=c?.children?.find(x=>x.id===c.accompanyChild);if(!child||!familyChildIsHome(child))return '';
@@ -383,6 +405,7 @@ function familyDecision(id){
  if(/^(transfer|redeem|contract|exchangeevent)-/.test(id))return familyExchangeDecision(id);
  const pick=(act,title,body,fx={})=>move(title,'不花行动。',body,fx,{familyAct:act,free:true});
  if(id==='album'||id==='child')return episode('家中孩子','打开名册，看一看家里这一季的变化。',[]);
+ if(id.startsWith('request-'))return childRequestDecision(id.slice(8));
  if(id.startsWith('scene-'))return familySceneDecision(id.slice(6));
  if(id.startsWith('growth-'))return childGrowthDecision(id.slice(7));
  if(id.startsWith('care-'))return childCareDecision(id.slice(5));
@@ -519,6 +542,7 @@ function recordFamily(act,notes){
   const child=c.children.find(x=>x.id===(kind==='gift'?extra||c.family?.id:k));
   if(child&&typeof familyCanControlChild==='function'&&!familyCanControlChild(child))return;
  }
+ if(kind==='request'){settleChildRequest(k,extra,Number(last),notes);return}
  if(kind==='scene'){finishFamilyScene(k,Number(extra),notes);return}
  if(kind==='chance'){delete c.moment;return}
  if(kind==='later')return;
@@ -601,10 +625,12 @@ function recordFamily(act,notes){
  }
  if(kind==='career'){
   const child=c.children.find(x=>x.id===k);if(!child||childAgeSeasons(child)<24||!familyCareers[extra]||!['exploring','apprentice','probation','working'].includes(last))return;
-  if(child.hearthMaterials?.[extra]){if(--child.hearthMaterials[extra]<=0)delete child.hearthMaterials[extra];notes.push('用上先前留下的材料，省了 1 钱。')}
+  if(childInclination(child)===extra){
+   child.requests.startedStudy={season:c.s,route:extra};notes.push('孩子自己备了材料，省去 1 钱。');
+  }else if(child.hearthMaterials?.[extra]){if(--child.hearthMaterials[extra]<=0)delete child.hearthMaterials[extra];notes.push('用上先前留下的材料，省了 1 钱。')}
   const prior=child.childCareerPlan,history=prior?.history||[];
   if(prior)history.push({route:prior.route,phase:prior.phase,since:prior.since,until:c.s,practice:prior.practice||0});
-  child.childCareerPlan={route:extra,phase:last,since:c.s,mentor:last==='exploring'?null:familyCareers[extra].mentor,practice:prior?.practice||0,history,lastIncomeSeason:c.s};
+  child.childCareerPlan={route:extra,phase:last,since:c.s,mentor:last==='exploring'||!npcAlive(familyCareers[extra].mentor)?null:familyCareers[extra].mentor,practice:prior?.practice||0,history,lastIncomeSeason:c.s};
   child.aspiration=extra;
   child.memories.push({title:'商量'+familyCareers[extra].name,season:c.s,text:familyChildCareerText(child),kind:'career'});
   notes.push('学艺方向和日程已写入'+childName(child)+'的名册。'+(last==='working'?'从下季起每季留 1 钱添家用。':last==='probation'?'四季见习后正式入行。':'以后仍可再商量。'));return;
@@ -654,6 +680,11 @@ function advanceFamily(notes){
  }
  for(const child of c.children){
   if(typeof advanceFamilyStories==='function')advanceFamilyStories(child,notes);
+  const promise=child.requests?.promise;
+  if(promise&&c.s>=promise.due&&!promise.announced){
+   promise.announced=true;
+   notes.push(childName(child)+'的回信到了。去「约会 → 家中孩子」回话，不花行动。');
+  }
   if(oldStages.has(child.id)&&oldStages.get(child.id)!==child.stage)notes.push(childName(child)+'已经'+childAgeText(child)+'，'+childStage(child).label+'的形象和生活已更新。');
   const custody=child.custody;
   if(!familyChildIsHome(child)&&!npcAlive(custody.guardian)&&(typeof familyExchangeActive!=='function'||!familyExchangeActive(child))){

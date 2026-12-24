@@ -241,7 +241,8 @@ function loveStatus(id){
  if(isLover(id))return (r.low?'公开交往，私下相见':r.stage==='private'?'秘密交往':'公开交往')+(r.plan?' · 已约定将来':'');
  return r.stage==='met'?'暧昧中':'可以相邀';
 }
-function loveDecision(id){return state.life.easy&&typeof progressiveLoveDecision==='function'?progressiveLoveDecision(id):classicLoveDecision(id)}
+function loveDecision(id){const d=state.life.easy&&typeof progressiveLoveDecision==='function'?progressiveLoveDecision(id):classicLoveDecision(id);
+ return typeof addThreadOption==='function'?addThreadOption(id,d):d;}
 function classicLoveDecision(id){
  const c=state.life,r=loveEntry(id),t=courtships[id],name=correspondents[id][0],others=datingOthers(id),other=others[0],who=other&&correspondents[other][0];
  const conflict=secretPairs().find(q=>q.first===id),season=dateName(c.s);
@@ -300,7 +301,7 @@ function recordLove(id,act,notes){return recordClassicLove(id,act,notes)}
 function recordClassicLove(id,act,notes){
  const c=state.life,r=(c.loves??={})[id]??={};
  const other=datingOthers(id)[0];
- const leave=k=>{const old=c.loves[k];old.stage='left';delete old.plan;old.last=c.s;delete old.low;delete old.open};
+ const leave=k=>{const old=c.loves[k];if(old.romance?.story?.pending?.part==='call')delete old.romance.story.pending;old.stage='left';delete old.plan;old.last=c.s;delete old.low;delete old.open};
  c.lastLove=id;c.lastTalk=id;r.last=c.s;if(c.invitedLove===id)delete c.invitedLove;
  if(act.startsWith('date')){r.stage='met';r.memory=Number(act.slice(-1));delete r.plan;delete r.low;return}
  if(act==='wait'){
@@ -382,6 +383,7 @@ function lifeDecision(key){
  if(type==='rumor')return rumorDecision(id);
  if(type==='trouble'||type==='errand-trouble')return troubleDecision(id);
  if(type==='intimate')return incomingDecision(id);
+ if(type==='court')return courtDecision(id);
  if(type==='register')return registrationDecision();
  if(type==='arc')return arcDecision(id);
  if(type==='reckoning')return reckonDecision();
@@ -664,6 +666,7 @@ function lifeReady(k){
  const forced=c.s===12&&!c.extended?'cross':c.used>=4?'season':!c.flags.intro?'first':!c.job&&!c.registered?'job':null;
  if(forced)return k===forced;
  const [type,id]=k.split(':');
+ if(type==='court')return courtReady(id);
  if(type==='rumor')return !!rumorSource(id);
  if(type==='arc')return c.easy&&arcReady(id);
  if(type==='favor')return c.easy&&romanceMotiveReady(id);
@@ -735,6 +738,7 @@ function resolveLife(index){
   c.intent=a.registerJob?'trade':null;
   c.residence=a.guest?'wharf':'court';c.awaitingJob=!!a.registerJob;
  }
+ if(a.bid||a.courtAct)recordCourt(a,id,notes);
  if(a.arcStep!=null)recordArc(id,a,notes);
  if(a.reckon){(c.reckon??={}).rong=a.reckon;c.flags.rongStatement=a.reckon==='signed'?1:0;}
  if(a.familyAct)recordFamily(a.familyAct,notes);
@@ -907,6 +911,7 @@ function resolveLife(index){
   }
   c.s++;c.used=0;c.worked=false;c.payGrade=null;
   if(c.easy&&typeof advanceFamily==='function')advanceFamily(notes);
+  if(c.easy&&typeof advanceCourt==='function')advanceCourt(notes);
   if(c.easy&&typeof advanceAuthority==='function')advanceAuthority(notes);
   notes.push(...collectErrands());
   for(const [key,r] of Object.entries(c.plans||{}))if(r.trained===c.s-1)notes.push(ventures[key].short+'的'+enterprises[key].helper+'可以独当一面了。托人照管，能分 3 钱，不花行动。');
@@ -1055,6 +1060,7 @@ function concludeLife(path){
  state.ending.next=kind==='love'?(c.promiseEnd||''):farewell(kind,friend);
  if(kind==='together')state.ending.hook='你们还会各自当差、出门、与人相识。十六这日，谁先到，谁就先把饭焖上。';
  if(typeof familyEnding==='function')state.ending.next+=familyEnding();
- if(c.loves){for(const id of Object.keys(c.loves)){const note=loveAfter(id,kind==='love'?friend:null)+arcEnding(id);if(note&&id!==friend)state.ending.next+=note}}
+ if(c.court?.rank)state.ending.next+='你在京中曾任'+courtTitle()+'。'+c.court.record;
+ if(c.loves){for(const id of Object.keys(c.loves)){if(!c.loves[id].stage)continue;const note=loveAfter(id,kind==='love'?friend:null)+arcEnding(id);if(note&&id!==friend)state.ending.next+=note}}
  state.scene='ending';state.eventModal.phase='closed';
 }

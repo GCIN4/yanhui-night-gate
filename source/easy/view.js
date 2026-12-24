@@ -38,6 +38,10 @@ function toolsBar(){
  return `<div class="tools">${button('sound','',soundOn?'sound':'quiet','disc',`aria-label="${soundOn?'关闭':'开启'}音乐与环境音" aria-pressed="${soundOn}"`)}${button('settings','','settings','disc','aria-label="设置"')}</div>`;
 }
 const backdrops={...SCENE_PHOTO,arrival:'assets/generated/scenes/hero-frost-canal.webp',witness:SCENE_PHOTO.council,ferry:SCENE_PHOTO['water-gate'],seal:SCENE_PHOTO.ledger,ending:'assets/generated/scenes/hero-frost-canal.webp'};
+for(const id of Object.keys(courtVoices))backdrops['place-'+id]='assets/places5/'+id+'.webp';
+const rankScenes=new Set((document.head.dataset.courtArt||'').split(' ').filter(Boolean));
+for(const id of rankScenes)backdrops['place-'+id]='assets/places5/'+id+'.webp';
+function rankScene(key,otherwise='council'){return rankScenes.has(key)?'place-'+key:otherwise}
 const chap=['壹','贰','叁','肆','伍','陆','柒'];
 const hours=['初更','二更','二更末','三更','四更','五更','破晓'];
 function scenery(key,face=key==='cover'?'rong':SCENES[key]?.npc){
@@ -69,8 +73,8 @@ function render(){
  app.innerHTML=toolsBar()+(cover?`
   <section class="opening">
     <h1><img src="assets/lettering/title.webp" alt="雁回朝"><span>初入京</span></h1>
-    <p class="verse entry-verse"><span>你来京领姐姐的遗物。</span><span>账房却说，她今早才来领钱。</span></p>
-    ${resume&&state.life?'<p class="entry-save">'+escapeHTML(state.name)+'　·　'+dateName(state.life.s)+'　·　'+(state.life.job?officeTitle():'客居南埠')+'</p>':''}
+    <p class="verse entry-verse"><span>那年春天，我进京领姐姐的遗物。</span><span>后来，轮到他们排着队来求我。</span></p>
+    ${resume&&state.life?'<p class="entry-save">'+escapeHTML(state.name)+'　·　'+dateName(state.life.s)+'　·　'+(state.life.court?.rank?courtTitle():state.life.job?officeTitle():'客居南埠')+'</p>':''}
     ${primary(resume?'resume':'start',resume?'继续游戏':'开始游戏')}
     <nav>${button(resume?'restart':'setup',resume?'重新开始':'自选身世','brush')}${button('roster','人物志','people')}${button('help','玩法','book')}</nav>
   </section>`:key==='ending'?`

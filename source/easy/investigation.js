@@ -187,8 +187,9 @@
     advance('把两张领米票叠起来，先找出不同','uncover',{route:'tickets'}),
     advance('去米仓看一遍，领米时究竟交什么','uncover',{route:'queue'}),
     ...(who?[advance('我留在鱼摊，请'+name(who)+'去问卖伞的周家','uncover',{route:'visit'})]:[])
-   ],who,'ferry');
+   ,...(craftWitness(who)?[advance('请'+name(who)+courtVoices[who].proof,'uncover',{route:'craft'},'凭共管的交情 · 可请两户出具证词')]:[])],who,'ferry');
   const find={
+   craft:who&&('你们用上在「'+courtVoices[who].item+'」里攒下的人情。'+name(who)+'照约帮你'+courtVoices[who].proof+'。两处都领的是十七号，明明有两户，仓里的账却只算一家。'),
    tickets:'两张领米票的右上角都有个“十七”。两张票的骑缝章本该一红一黑，如今竟是一模一样的红色。你翻过来，透过纸看见底下抹去的“十八”。',
    queue:'轮到周婶，管仓的没看那条鱼。他把两张票往“十七”号钉子上一挂，说这两家只配领一袋。旁边的十八号钩子却空着。',
    visit:who&&name(who)+'回来时多带了一把破伞。伞柄上烙着“十八”，伞下悬着的米票却写着“十七”。卖伞的那家怕自己记错，每换一张票，都往伞柄上烫个数。'
@@ -203,7 +204,9 @@
   }
   const result=x.quiet?['管仓的把你让到后头。墙角整整齐齐码着十来袋米，十八号那袋还在。','小吏带你摸到仓后车棚。袋口扎着十八号木牌，下头几袋也刻着不同的号。','湿纸在伞下慢慢显字。底下果然写着十八。你凭旧号找到那袋米，封口还没拆。']:
    ['队里还有四对同姓的街坊也拿到了重号的票。大家把管仓的团团围住。','车上的米袋里，倒有一袋扎着十八号木牌。车夫说这车每天都往内库去。','卖伞的汉子和卖鱼的周婶并排站着，大伙儿都认得。管仓的再也说不出是同一个人来了两遍。'];
+  const extra=x.route==='craft'&&craftWitness(who)?[finish('让两户另写证词，退回原票换米','两家的原票当场兑了米。你把两份证词分开收好。'+name(who)+'在中间写明，亲见两户领的都是十七号。',{people:2,trace:2,watch:1},{choice:'feed',declarations:true},{venue:'wharf'},'留下证词 · 怀疑度 +1')]:[];
   return at('一袋没领过的米',result[x.roll]+'\n两家共用一个号，省下的那袋米却照旧算在发出的账上。管仓的把一串钱往你跟前一摆。“票留给我。六钱，够买两袋了。”',[
+   ...extra,
    finish('让两家各领一袋，把票号当众改回来','你帮周婶扛米回去。她从鱼篓里拣了条最肥的鱼，掂了掂，说哪天你来，给你做一碗鱼汤。\n“你姐姐也说来喝。说了三回，总没空。”',{people:3,watch:x.quiet?0:1},{choice:'feed'},{venue:'wharf'},x.quiet?'给两家补粮':'给两家补粮 · 怀疑度 +1'),
    finish('留票当证据，查还有哪些人被冒领','你把两张票缝在同一张纸上，鱼印朝外。周婶把空米袋叠好。“你可记住，官老爷肯见你之前，这儿还有两家人要吃饭。”',{trace:x.quiet?3:2,watch:1},{choice:'file'},{venue:'wharf'},'暂不领米 · 怀疑度 +1'),
    finish('收下六钱，把两张票交给管仓的','管仓的把两张票一并扔进灶里。巷尾卖伞的人找过来，只看见周婶空着手，见你出来，叫住了你。“姑娘，钱是两家分，还是怎么个分法？”',{money:6,people:-2},{choice:'sell'},{venue:'wharf'},'得 6 钱 · 失去原票')
@@ -295,7 +298,9 @@
   const pending=lifeReady(grain)?lbutton(grain,'去南埠查两家人的领米票','核实姐姐经手的粮账，一趟共用 1 次行动'):
    lifeReady(reply)?lbutton(reply,'看看两家人捎来的口信','回话不耗行动'):t.grain&&!t.reply&&c.s===t.grain.s?'<p>等下季听听南埠的回音。</p>':'';
   const progress=t.bill&&!t.tea?'<p>轿杠左头有'+escapeHTML(t.bill.tag)+'。'+(t.bill.lead==='witness'?'有人愿意出面认轿。':'我留了副本。')+(t.yard?(t.yard.trust?'老梁肯跟我私下谈。':'老梁怕被认出，不肯签名。'):'')+'</p>':'';
-  return text+progress+pending;
+  const helper=t.grain?.route==='craft'?t.grain.who:null;
+  const note=helper?'<p>'+name(helper)+'曾帮你'+courtVoices[helper].proof+'。'+(t.grain.declarations?'两份证词已经收好。':'')+'</p>':'';
+  return text+progress+pending+note+(helper&&t.reply&&courtReady(helper)&&threadOffer(helper)?.part==='reckon'?lbutton('court:'+helper,'把两家的回信带给'+name(helper),'不花行动'):'');
  };
  nextStep=function(){
   const c=state.life,step=baseNext();

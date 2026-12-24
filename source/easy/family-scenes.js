@@ -256,7 +256,8 @@ function familySceneDecision(uid){
  return episode(title,show(reply[1]+'\n'+question),[end(x[0],0,show(x[1])),end(y[0],1,show(y[1]))],person,background);
 }
 // Only an explicit invitation rolls a story and the three gusts. Rendering, closing and reloading never roll.
-function advanceFamilyScene({uid,mode,guest,round,choice}){
+function advanceFamilyScene({uid,mode,guest,round,choice,key}){
+ if(mode==='request')return listenChildRequest(uid,key,choice);
  const c=state.life,ch=familySceneChild(uid);
  if(!ch||c.open!=='family:scene-'+uid||!lifeReady(c.open))return false;
  const s=hearthActive(ch);
@@ -310,4 +311,222 @@ function advanceFamilyStories(ch,notes){
  materials[route]=(Number(materials[route])||0)+1;
  notes.push(childName(ch)+' · '+text+(familyCanControlChild(ch)?' 下次学「'+familyCareers[route].name+'」可省 1 钱。':' 这份材料先随孩子收好。'));
  delete ch.hearthLetter;
+}
+
+// An invitation belongs to the child, never the household or the current menu.
+// Each card has two ways to listen, two plans, then a free reply in a later season.
+// A plan is settled once. A change of residence or career can't undo a promise.
+const childInvitations={
+ baby:[
+  '一张认人的小画','画摊边，{n}攥住一幅画像，咯咯笑出了声。画的是个吃面的小胖子，脸盘倒和你小时候一样圆。画师摊开两张素绢：“今儿想给谁留个影？”',
+  ['抱高些，看看孩子在指哪儿','胖娃娃脸上沾着芝麻。你揩了揩自己的鼻尖，怀里那只小手也跟着伸了过来。','explore'],
+  ['学画上的人，假装吸一根面','你吸得太响，{n}慌忙拿手来捂。画师搁笔笑了半日，末了蘸了浓墨，说能把这双小手画得一模一样。','listen'],
+  ['画下今天这双手','你在绢角按下自己的指印。{n}往你手里一握，画师便请你别动，连两只手挤出来的肉褶也细细描了。','画送来了。绢上伸出一只大手，掌心攥着一只小手。画师还多描了一张，问打算怎么收。'],
+  ['请他画咱俩吃同一碗面','画师给你画了好长一根面。{n}只分着短短一截，偏把整只碗都搂在怀里。你嫌不公，他又添了颗蛋给你。','小像送来，蛋不见了。画师在背面写道：“给小的抢了去。”他多留一份，请你定个去处。'],
+  ['夹进家书，留几行写今天的事','你写到当时的年纪，忽然算起，将来能亲口念给你听的日子，还有几个春天。画师把余下的纸也送了来。','ink'],
+  ['请木匠照着刻个小印','木匠细细描出轮廓。头一回试印，纸上小人竟朝左了，你也笑得歪向一边。木匠送了块边料，留给孩子练手。','craft']
+ ],
+ toddler:[
+  '给月亮搭架梯子','{n}把筷子排成一长溜，从窗边排到了墙根。窗纸上，月亮只露出半张脸。你伸手来收，孩子急得把最后一双藏进怀里。',
+  ['挨着趴下，看筷子通到哪儿','从这儿望过去，月亮正挂在筷子尖上。你说了句“好高”，{n}把怀里那双又往前续了一截。','explore'],
+  ['拿碟水，接住窗上的月亮','水里也有一个。孩子来回看了半天，拿手挡住窗子：“它怎么还在呀？”','learn'],
+  ['拿竹片做一架小梯子','你把横档捆牢，{n}坐在地上，一格一格用手指往上爬。到了头，小指头轻轻碰了碰窗纸。','你们那架小梯子让做灯的师傅瞧见了。他拿了两盏小灯来，说可以叫梯子一直通到月亮上。'],
+  ['把圆纸灯挂得伸手就够着','你把灯放低，孩子捧住底座，把藏在怀里的筷子分你一双。原来月亮也得坐下吃饭。','做灯的师傅听说你们请过月亮吃饭，特意托人送来两盏纸灯。“今儿请我们也沾沾光？”'],
+  ['挂到街口，让晚归的人认路','原先黑洞洞的巷口，亮起两只月亮。来人隔着老远就收了伞，说一看见灯，就知道哪家有暖茶。','people'],
+  ['把花样描下来，留着一起糊灯','你把纸铺开，画了个月亮。{n}按着纸，拿指头往圆圈上头点。你便给月亮补了一双筷子。','craft']
+ ],
+ school:[
+  '学塾里没有我的座','“娘，明儿上学，我想带条板凳。”{n}攥着一把木尺。你记得那间学堂里，分明还有好几张空桌。',
+  ['问先生把座位排在哪儿','“在窗户底下。”{n}比了个高度，“屋里也有座，可他坐不进来。”你这才听出，少个座儿的另有其人。','listen'],
+  ['把尺递回去，让孩子量给你看','“三尺长，两个人刚好。”尺子沿着窗台一划，“我趴着写，他也能看得见。他要看摊，离不了街面。”','make'],
+  ['把板凳搬到卖梨孩子的摊边','你找了条不晃的长凳。下学的锣刚响，{n}已经跑过去，头一句教人家写“梨”。卖梨的倒先教会了你俩挑果子。','卖梨的孩子送来一沓纸，上面画着长凳和果摊，说想办个街学。摊边已经坐了六个小先生。'],
+  ['同先生借块小黑板，挂在窗外','先生把字写得斗大。卖梨的小孩照着念完，朝窗里喊：“先生，那个秤字，您少写了一撇。”','窗外的小黑板写满了。卖梨的孩子和{n}合计着，要把街坊教的本事也记下来。'],
+  ['先印一页算果钱的口诀','第一句就是“熟梨不能压箱底”。你问这也算数？{n}答，烂了一箱，怎么算都是赔。书铺送了半刀纸来。','ink'],
+  ['请街坊轮流来讲自己的营生','卖梨的来认果，船行的来教打结。天一黑，人倒越聚越多。轮到你，孩子一抬手，把最好的座儿留给了你。','people']
+ ],
+ teen:[
+  '今夜谁来撑场','南埠夜市招摊主，白纸黑字，须有长辈作保。{n}把画了半宿的摊样铺到你面前。“娘，先别签。你猜，我打算卖什么？”',
+  ['指着空白处，问价钱怎么没写','“怕写贵了，没人来。便宜呢，隔壁卖扇的婶婶就要赔本。”{n}这才摊开一把纸扇，扇面还是白的。','learn'],
+  ['先问万一卖不出去怎么办','“那我就替隔壁婶婶画扇面抵摊租。”孩子从怀里抽出一把扇子，画上摆摊的那个人，眉毛和你一模一样。','choose'],
+  ['签下担保，借一钱摆自己的摊','你按下手印。{n}收了本钱，特地当着你的面把借条贴在扇箱里。“卖出第一把，就还你。”','一封小账送来了。第一笔写着“还娘一钱”。第二笔是邻摊的扇子钱，原来那一夜白扇卖空了两家。',1],
+  ['找隔壁摊主合卖，她出扇，你们作画','婶婶开价三七。{n}还了个四六，手心全是汗。你刚想开口，婶婶先把笔递过去：“先画我，画好看些。”','合摊那晚，婶婶把摊子往旁边挪了两尺。如今扇子卖过两条街，赚的一钱送到你面前，问留作什么用。'],
+  ['收下一钱，把账本还给孩子管','{n}接回账本，趴在桌前算了半晌，突然喊你：“娘，原来点灯也要算本钱！”你把灯拨亮了一点。','coin'],
+  ['把钱留下，换一盒画扇的颜料','第二天门缝里插着一把小扇。画的是你低头看账的样子，白头发让人悄悄涂黑了几根。','craft']
+ ],
+ sibling:[
+  '藏在枕下的两张票','{n}捧着两张皮影戏票来找你。“我们俩一人一张。可有一张，坐到最后一排去了。”旁边的{other}把头扭向了窗外。',
+  ['问谁先挑过座儿','“我。”{n}开了口，又挪到你身后，“我挑了前排，可坐在前排，就瞧不见后头那个人了。”','listen'],
+  ['翻过票背，看写了什么','票背画了只大老虎。{other}小声说，老虎出场那一下，两个人得拉着手才敢看。','learn'],
+  ['拿前排票去换两张挨着的后排票','你才说明来意，卖票的就把最后一排那对座勾了。开戏时，帘子后头的绳儿都瞧得一清二楚。','散戏后两人学着拉绳，在巷口搭了个小台。老虎刚一张嘴，下巴就掉了。戏班捎话来，肯借一件东西。'],
+  ['让孩子们去后台看师傅怎么牵老虎','两人躲在你身后，直到老虎打了个喷嚏。原来师傅的鼻子让虎须扎痒了。两颗脑袋一齐钻到了幕布后面。','后台师傅教的老虎扎好了，两人一左一右各扯一根线，却怎么也走不稳。师傅叫你去挑一件趁手的东西。'],
+  ['借一套关节样子，一起修老虎','你扶着虎头，两双手忙着拴结。修好的老虎走了三步，就懂得回头去找另一只手了。','craft'],
+  ['借张戏单，改成两个人一唱一答','你把戏单垫在灯下。台上老虎趴着不动，偏有两个声音你一言我一语地争今晚吃谁。台下笑倒一片。','ink']
+ ],
+ foster:[
+  '两边都等着开饭','你来看{n}，饭盒还抱在怀里，孩子忽然问：“你们怎么老在同一天做我最爱吃的菜？”桌上也搁着一只饭盒，连系绳都是一样的颜色。',
+  ['打开看看，今日谁的菜咸','两边都做了糖醋鱼。{n}拈走一块：“有一边听我说怕酸，有一边听我说怕甜。合在一处，正好。”','listen'],
+  ['问孩子希望你哪日来','“我不是想挑日子。”孩子把两只饭盒挪到一块，“我想叫你们也尝尝对方做的。”','choose'],
+  ['一起摆桌，把两家的菜拼成一桌','你摆好碗筷。{n}抱着两只空饭盒忙前忙后，临到自己坐下，最爱的那块鱼肚正躺在碗里。','那顿饭后，两家各托人捎了一张菜方。字迹一行大一行小，画的竟是同一条鱼。'],
+  ['把两只饭盒对调，各送回去一份','{n}把两头的系绳都换成了蝴蝶结。回去一尝，鱼里多了一味你始终猜不出的香料。','两张菜方辗转到了你手里。一张多了点橘皮，一张少了勺糖。各自都在末尾写了句“下回试试你的”。'],
+  ['抄成一本，空着末页给孩子添菜','{n}偏在空白处画了三双筷子。“我要添的就是这个。”你又翻出几张纸，一并订好。','ink'],
+  ['请巷里的老人来评哪条鱼好吃','一条街的人尝了个遍。谁也没说出哪家手艺更好，倒有六家来问下次摆饭能不能也算上他们。','people']
+ ],
+ contract:[
+  '往两家寄的信','收养户捎来一封信。{n}在纸上画了两扇门，门闩都在里头。“你们立契那日，我没在桌边。如今我给两边写信，也要画押么？”',
+  ['说明那纸契约管的是哪几件事','你提笔写下起居、学艺和登记名字。回信来得很快：“我看了三遍，没见哪一条说，不许我想你。”','listen'],
+  ['问孩子最想把什么寄来','信封里掉出一片叶子。“那边院里捡的。想让你知道我在什么树下坐着。”叶脉让人细细描了一遍。','explore'],
+  ['回一封短笺，留两只空信封','你在信封上只画门，没添门闩。送信的说，{n}拆开后，先把两只信封挨在了一块。','一封信里装了两封小信。每封里都夹着半片叶子，拼在一处，恰好是一整张。'],
+  ['托驿铺在两处都留个收信口袋','驿铺的小伙计问留什么记号，你指指纸上那两扇门。没过几天，口袋上就多了一个歪歪扭扭的门环。','第一个口袋里装了一张家书，第二个口袋里是画出的回信路。两头各留了个空圈，请你添笔。'],
+  ['画只飞雁，跟孩子约个认信的记号','从此信封上的雁总多画一只，{n}说它也要有个伴。驿铺把旧信封的纸样送来，连你画歪的那只也在。','ink'],
+  ['把回信路画清楚，教街坊往两头递信','街坊把认得的巷名补齐了。{n}在图角添了行小字：“从这里走，哪扇门都找得着。”','people']
+ ],
+ adult:[
+  '第一把自己的钥匙','{n}递给你一把生了锈的钥匙。南埠一间小铺空着，旧老板愿借半日试试生意。“我想挂自己的招牌。娘，你只帮我撑半日，成不成？”',
+  ['“我来招客。先告诉我卖什么。”','“卖热水。街口都是等船的人。”{n}翻过钥匙，齿缝里还嵌着茶叶，“您别喊贵了，一碗就一文。”','explore'],
+  ['“倘若有人喝了不付呢？”','“那就拿个故事抵账。我还想知道对岸有什么呢。”{n}把洗净的茶碗给你看，每只碗底都画着一张嘴。','choose'],
+  ['守着炉火，请孩子到街口揽客','火舌舔着壶底，{n}领了个口渴的挑夫进来，又领来两条船的乘客。你这一锅水从早添到了晌午。','小铺的第一笔结余送来了。还有一张贴在茶碗底下的纸，说船上有人肯让热水摊跟着船走。'],
+  ['替过路人记下拿来抵账的故事','你写到手酸，{n}才掀开钱罐给你看。有人留了故事，临出门又多塞了几文，点名要听隔壁船的笑话。','一摞渡船故事换来了第一笔润笔。买故事的人还说，想让你们到船头再收一回。'],
+  ['收下两钱，交还铺子钥匙','{n}把钥匙往怀里一揣。“您老实说，半日里头，有没有一会儿觉得，我也能养活自己了？”','money'],
+  ['拿这笔钱请船工喝碗热的','头一回船靠岸，船工们把壶送回来了。壶把上系满五色绳，整条船的人都认得这家新摊子。','people']
+ ]
+};
+Object.assign(childInvitations,{
+ ink:[
+  '这封休书我写不下去','“铺子里来了个老婆婆，要我代写一封休书。钱付了三回，纸撕了三回。”{n}把笔递来，“她说想休了老头子，又怕伤着他的脸面。”',
+  ['问她每回撕在了哪一句','“从此两不相见。”{n}摊开三张残纸，“每回念到这里，她就问我，逢年过节也不见么？”','listen'],
+  ['问老头子住在哪儿','“河对岸。两人分开住了二十年，每逢初一十五，他还撑船来帮她挑水。”{n}叹了一声，“我挑的字还不如他的扁担管用。”','learn'],
+  ['陪孩子去听婆婆自己说完','婆婆提起二十年前那趟远船，恨得拿扇子拍桌子。“我要写的是那天就该说的话。如今这把年纪，哪还有气力再恨二十年？”','老头子回了一封信。明明识字的婆婆，偏叫人念了七遍。末尾写着：“当年欠你一句，今日当面说。”'],
+  ['另写一张，约老头子过河喝茶','那张帖子只写了三个字，茶凉了。老头子当真来了。才落座就说：“我那年没等你，今日你也让我候一候罢。”','婆婆托人捎了两包茶，付清先前的纸钱。她还想请孩子代写一张请帖，这回请的是两家儿女。'],
+  ['替书铺接下两家的家书','{n}提笔写下头一行：“有空来坐坐。空手来，别又带水。”婆婆读着读着，笑出了眼泪。两钱润笔分给了你。','money'],
+  ['陪孩子办一日义写家书','桌前排满了人。谁也不急，都等着听{n}读完，自己再亲口添一句。','people']
+ ],
+ herb:[
+  '药柜里的一封年礼','“娘，有人把一包碎银塞进了药柜。柜子我管，钥匙我拿。掌柜说，今晚我不交代，就得走人。”{n}翻过包银子的纸，一角还有半枚药铺的印。',
+  ['问最近谁来还过药钱','“没有。可有户人家的账，我替他们垫过一回。”{n}低头抚了抚那枚印，“那家早搬走了。”','listen'],
+  ['把纸按原来的折痕折起来','窄窄一条，正好插进账簿。{n}翻到缺角的那页：“是旧账。谁把当年的收据拆下来了？”','learn'],
+  ['把账簿交给掌柜，一起对旧账','账数分毫不差。掌柜越拨算盘越慢，摸了摸自己的胡子。“这笔还是我爹在世时候挂的。有人替街坊补了欠款。”','还钱的船娘领着女儿来了。女儿如今能养家，母女想把剩下的银子存给用不起药的人。'],
+  ['在药铺门口挂张认领启事','午后果真有个姑娘来认领。她背出数目，又报了娘的乳名。{n}对上旧账，姑娘这才笑了：“是我娘当年欠的。”','姑娘又捎来一封信，想把多出来的银子留在铺里。药柜前挂着一只空匣子，等你们定个用法。'],
+  ['立本明账，请邻里轮班照看','街坊各挑一日看账。{n}在头页写了行小字：“借几钱都成，来日还得起了再说。”','people'],
+  ['请医馆教你核准旧方和账目','你们花了一整日重排旧方。{n}将同名的两份分开，教你从小字挑出落款的年月。','medicine']
+ ],
+ tide:[
+  '一船不肯上岸的花','“我头回独自押船，满船菊花，码头却说没人订过。”{n}掏出一张湿漉漉的货单，“明天要是还没人接，花先蔫了。”',
+  ['问单子上写的哪个埠头','“南埠，没错。”{n}照着灯读了一遍，忽然拍腿，“南埠花市前年就搬去了对岸！”','learn'],
+  ['先问还能不能开船','“水浅，空船都擦底。可花篮轻。”{n}往水面一望，“小划子还能走。”','explore'],
+  ['借几条小船，把花分送到对岸','到岸时花市刚开。卖花的挨个儿认领，连{n}发髻上挂着的那一朵也找到了买主。','花市托人送来脚钱和一张旧埠图，说想请孩子定个往后送花的日子。'],
+  ['让花贩乘船过来，开一回水上花市','头一把花让摆渡的买走了。{n}坐在船头收钱，一低头，篙子头上也多了朵黄菊。','头一回水上花市散了，花贩们留下脚钱，说每逢大集，都想坐你们的船。'],
+  ['收下两钱，往后按趟计价','“这一趟，算咱俩合伙。”{n}把两钱拍进你掌心，连先前托你算错的那回船钱也提了出来。','money'],
+  ['把走过的浅滩标清，跟着学看水','{n}把篙子上干湿交界那道线指给你看。回程时你先报了水深，一船人都说准。','ferry']
+ ],
+ seal:[
+  '更鼓响过两遍','“我亲手落的闩。半夜里，门外竟又响起一遍交班的鼓。”{n}取出两份更簿，手指按在一行墨迹上，“有人想把这一更也算在我头上。”',
+  ['把两本更簿并在灯下','两个名字押得一模一样。{n}侧过纸面：“这一本，笔尖都没落下去过。有人拿湿纸蹭的。”','learn'],
+  ['请孩子敲给你听','第二遍比第一遍迟了一拍。{n}忽然收了手：“是楼下卖更饼的摊子。那边也挂着一只旧鼓。”','listen'],
+  ['同孩子到门楼下问卖饼人','卖饼的认了。新来的更夫迟了班，请他补敲一回，还说叫他别怕，更簿上早替人画过押。','新更夫赔了礼，补齐漏掉的夜班。如今当值的人想留个记号，省得再有人替同伴画押。'],
+  ['请两班人当面再押一回名字','第二班的更夫写到一半，搁下笔。“那晚我误了时辰，央人打的鼓。别连累了卖饼的。”{n}这才翻开那页蹭印。','更簿改好了。值房递来一对空牌，问你们有没有更妥帖的交班法子。'],
+  ['跟着孩子试一遍合牌交班','你将木牌合拢，摸到边沿一道参差。{n}敲敲桌子：“差一齿。您得叫我回去换了再来。”','guard'],
+  ['把这件事据实递给管事','管事先问是谁看出了蹭印。{n}推了你一把，等你答完，又转过脸去偷偷笑。','standing']
+ ],
+ craft:[
+  '一只能自己走的木雁','“宫里定的木雁会走，可它只肯倒着走。”{n}手上全是木屑，“明日交货。我把它拆了三遍，它还是惦记着回家。”',
+  ['蹲下来，学木雁走两步','你一步一顿往后退。{n}笑得蹲下去，忽然喊停。“别抬脚！您看，雁掌也该这样朝外。”','make'],
+  ['问订货的人拿它做什么','“逗人笑的。”{n}一拍脑门，“还真没说得往前走。只是我自己觉得，倒退着不像话。”','choose'],
+  ['陪孩子把雁掌调个方向','天亮时木雁摇摇摆摆往前挪了一步。{n}赶紧在后头跟了一步，两只手还虚托着，倒像在教它学走路。','订货的人捎话，说有一只会走的木雁还不够，想再买只会往回走的，凑成一对。'],
+  ['让木雁倒退着进一只竹窝','{n}用边角料搭了个小窝。木雁一步步倒进窝里，一屁股坐下来。验货的人拍着案子直乐，茶都笑洒了。','又有人来订一只会出窝的木雁。{n}把头一只的图样摊给你看，问你这回还搭不搭手。'],
+  ['替孩子接单，分两钱工钱','你一连削歪三只雁掌。{n}将它们一字排开，认认真真给你算工钱：“也好，省得三只走成一排。”','money'],
+  ['请孩子把关节的做法教给你','{n}把一颗小钉放进你掌心。“拿稳，您看我做一回。怎么又低着头笑？”你记起当年教人穿衣扣，也是这句。','point']
+ ]
+});
+const childPerks={
+ ink:['抄写材料一份'],craft:['制器材料一份'],people:['街坊支持 +1',{people:1}],coin:['得 1 钱',{money:1}],
+ money:['得 2 钱',{money:2}],standing:['上司认可 +1',{standing:1}],point:['技能点 +1'],
+ medicine:['药坊手艺 +1',{},'herb'],guard:['门署手艺 +1',{},'seal'],ferry:['船行手艺 +1',{},'tide']
+};
+function childRequest(ch){
+ if(!ch)return null;
+ const c=state.life,r=ch.requests||{},p=r.promise;
+ if(p)return {...p,phase:c.s>=p.due?'reply':'wait'};
+ if(r.last===c.s)return null;
+ const oldEnough=childAgeSeasons(ch)>=24;
+ const peer=oldEnough&&['school','teen'].includes(ch.stage)&&c.children.find(x=>
+   x!==ch&&!x.requests?.done?.sibling&&x.requests?.promise?.key!=='sibling'&&['school','teen'].includes(x.stage)&&familyCanControlChild(x)&&x.custody.guardian===ch.custody.guardian);
+ const job=ch.childCareerPlan;
+ const deck=familyExchangeActive(ch)?[oldEnough&&'contract']: [
+  oldEnough&&!familyChildIsHome(ch)&&ch.stage!=='adult'&&'foster',
+  ch.stage==='adult'&&job?.phase==='working'&&job.route,
+  peer&&'sibling',ch.stage
+ ];
+ const key=deck.find(k=>k&&Object.hasOwn(childInvitations,k)&&!r.done?.[k]);
+ if(!key)return null;
+ const other=key==='sibling'?peer.id:null;
+ const draft=r.draft;
+ const probe=draft?.key===key&&draft.season===c.s&&draft.other===other&&draft.guardian===ch.custody.guardian?draft.probe:null;
+ return {key,other,probe,phase:probe==null?'listen':'plan'};
+}
+function childRequestLabel(ch){
+ const req=childRequest(ch);
+ return req?(req.phase==='reply'?'有回信 · ':req.phase==='wait'?'下季回信 · ':req.phase==='plan'?'接着商量 · ':'新事 · ')+childInvitations[req.key][0]:'';
+}
+function childRequestLink(ch){
+ const req=childRequest(ch);if(!req)return '';
+ const title=childRequestLabel(ch);
+ if(req.phase==='wait')return '<p>'+title+'，到时再来这里看看。</p>';
+ const path='family:request-'+ch.id;
+ return lbutton(path,title,req.phase==='reply'?'已有下文，回话不花行动':'先听听，选定做法才用 1 次行动',!lifeReady(path));
+}
+function childRequestDecision(uid){
+ const ch=familyChildren().find(x=>x.id===uid),q=childRequest(ch);
+ if(!q||q.phase==='wait')return episode('等个回信','这件事已经记下。',[]);
+ const data=childInvitations[q.key],other=state.life.children.find(x=>x.id===q.other);
+ const line=t=>t.replace(/\{(n|other)\}/g,(_,k)=>childName(k==='n'?ch:other));
+ const action=i=>'request:'+uid+':'+q.phase+':'+i;
+ if(q.phase==='listen')return episode(data[0],line(data[1]),data.slice(2,4).map(([label],i)=>
+  move(label,'先听听，不花行动。','',{}, {familySceneStep:{mode:'request',uid,key:q.key,choice:i}})));
+ if(q.phase==='plan')return episode(data[0],line(data[q.probe+2][1]),data.slice(4,6).map(([label,reply,,cost=0],i)=>
+  move(label,'行动 1 次'+(cost?' · 花 '+cost+' 钱':'')+' · 下季有回信',line(reply),cost?{money:-cost}:{},{familyAct:action(i)})));
+ const last=familyExchangeActive(ch)?'收养户替你转送了消息。':
+  familyCareers[q.key]&&q.key!==ch.childCareerPlan?.route?'虽然换了营生，先前办的那件事还是有了回音。':'';
+ return episode(data[0]+' · 回信',last+line(data[q.plan+4][2]),data.slice(6).map(([label,reply,gain],i)=>
+  move(label,'不花行动 · '+childPerks[gain][0],line(reply),{...childPerks[gain][1]},{familyAct:action(i),free:true})));
+}
+function listenChildRequest(uid,key,choice){
+ const c=state.life,ch=familyChildren().find(x=>x.id===uid),q=childRequest(ch);
+ if(!q||q.key!==key||q.phase!=='listen'||![0,1].includes(choice)||c.open!=='family:request-'+uid||!lifeReady(c.open))return false;
+ (ch.requests??={}).draft={key,other:q.other,season:c.s,guardian:ch.custody.guardian,probe:choice};
+ return true;
+}
+function settleChildRequest(uid,phase,i,notes){
+ const c=state.life,ch=familyChildren().find(x=>x.id===uid),q=childRequest(ch);
+ if(!q||!['plan','reply'].includes(phase)||q.phase!==phase||![0,1].includes(i))return;
+ const d=childInvitations[q.key],r=ch.requests;
+ const selected=childRequestDecision(uid).options[i];
+ const entry={kind:'child-request',title:d[0],season:c.s,key:q.key,phase,text:selected.title+'\n'+selected.text};
+ if(phase==='plan'){
+  entry.text=d[q.probe+2].slice(0,2).join('\n').replaceAll('{n}',()=>childName(ch))+'\n'+entry.text;
+  const trait=d[q.probe+2][2];ch.traits[trait]=(ch.traits[trait]||0)+1;
+  r.promise={key:q.key,other:q.other,probe:q.probe,plan:i,since:c.s,due:c.s+1};
+  delete r.draft;
+  if(q.other){
+   const peer=c.children.find(x=>x.id===q.other);
+   peer.memories.push({...entry,kind:'sibling-request',text:'和'+childName(ch)+'一起看了皮影戏。'+selected.text});
+   ((peer.requests??={}).done??={}).sibling={season:c.s,with:uid};
+  }
+  notes.push('下季到「家中孩子」找'+childName(ch)+'，接着听这件事的下文。');
+ }else{
+  const gain=d[i+6][2],career=childPerks[gain][2];
+  if(career)c.jobs[career].skill++;
+  if(gain==='point'){c.points++;notes.push('获得 1 个技能点。')}
+  if(gain==='ink'||gain==='craft'){
+   const m=ch.hearthMaterials??={};m[gain]=(m[gain]||0)+1;
+   notes.push('留下一份'+familyCareers[gain].name+'的材料，学艺时可抵 1 钱。');
+  }
+  entry.title+=' · 回信';entry.text=d[q.plan+4][2].replaceAll('{n}',()=>childName(ch))+'\n'+entry.text;
+  if(q.other){
+   const peer=c.children.find(x=>x.id===q.other);
+   peer?.memories.push({...entry,kind:'sibling-reply'});
+  }
+  (r.done??={})[q.key]={...r.promise,reply:i,gain,season:c.s};
+  delete r.promise;r.last=c.s;
+ }
+ ch.memories.push(entry);
 }

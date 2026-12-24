@@ -177,7 +177,7 @@
     const w=rim.width=Math.min(cast.naturalWidth,Math.max(400,Math.min(960,width)));
     const h=rim.height=Math.round(w*cast.naturalHeight/cast.naturalWidth),scale=w/360;
     const scene=stage.dataset.scene;
-    const left=['ledger','seal','cover','arrival','rain-platform','water-gate','ferry'].includes(scene);
+    const left=['place-shen','place-luo','place-rong','place-xu','place-yan','place-he','place-mei','place-du','ledger','seal','cover','arrival','rain-platform','water-gate','ferry'].includes(scene);
     const side=left?-1:1;
     const layer=document.createElement('canvas');
     layer.width=w;layer.height=h;
@@ -209,10 +209,12 @@
     const bg=stage.querySelector('img.background:not(.light-pass)');
     if(!bg||bg===last)return;
     last=bg;sizing.disconnect();
+    if(!stage.dataset.scene?.startsWith('place-')){
     const light=new Image();light.onerror=()=>light.remove();
     light.className='background light-pass';light.alt='';light.setAttribute('aria-hidden','true');
     light.src=bg.getAttribute('src').replace('/generated/scenes/','/light/');
     bg.after(light);
+    }
     if(!document.getElementById('yan-atmosphere'))stage.dataset.hour='2';
     cast=stage.querySelector('.cast');
     if(cast?.complete)paint();

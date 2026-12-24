@@ -120,7 +120,9 @@ function progressiveLoveDecision(id){
    if(o.fx)delete o.fx[id];
    o.hint=o.hint.replace(/亲密度加 1[。]?/g,'').replace(/到 1 后能表明心意[。]?/g,'');
    if(['meet','flirt'].includes(act)&&typeof dateInvitation==='function'){
-    const [title,text]=dateInvitation(id);o.title=title+(act==='flirt'?'，先不定关系':'');o.text=(act==='meet'&&!r.visits?courtships[id].again+'\n':'')+(act==='meet'&&r.kept!=null?correspondents[id][0]+'又说起'+loveKeepsakes[id].options[r.kept][2]+'。\n':'')+text;
+    const [title,scene]=dateInvitation(id);
+    const text=act==='meet'&&!r.visits&&courtships[id].again?courtships[id].again+'\n\n稍后，你们去了'+['夜市。','河边。','长廊下。','水门边。'][outingStyle(id)]+'\n'+scene:scene;
+    o.title=title+(act==='flirt'?'，先不定关系':'');o.text=(act==='meet'&&r.kept!=null?correspondents[id][0]+'又说起'+loveKeepsakes[id].options[r.kept][2]+'。\n':'')+text;
    }
    if(['meet','flirt'].includes(act))o.hint='用 1 次行动。普通相见不反复增加亲密度，新的往事和共同经历会推进关系。';
   }

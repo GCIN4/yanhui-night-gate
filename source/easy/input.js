@@ -75,7 +75,7 @@ document.addEventListener('click',e=>{
   case 'close':folio.close();break;
   case 'title':atTitle=true;go();break;
   case 'resume':atTitle=false;go();if(inLife()&&(state.life.open||state.life.result))showLifeEvent();if(state.eventModal.phase==='result')showEvent();break;
-  case 'help':sheet('刚开始怎么玩？','<h4>你为何来京？</h4><p>你从北渠来认领姐姐的遗物，账房却说，报丧后她仍在领钱。先选住处，或直接核对领钱簿。客居不必入职，喜欢的人也可以慢慢认识。</p><h4>想和谁见面？</h4><p>在「约会」里选人，先看邀约，答应才用行动。「约别人」随时换人，已有关系会保留。做任务时也会在路上偶遇，对方来做什么会说明白，停留或先走都由你决定。</p><h4>感情如何推进？</h4><p>普通好感和恋爱亲密度分开。新的约会、共同经历、说开分歧会增进亲密度，重复闲聊不会刷分。先了解对方的顾虑，再确认关系，往后才有主动亲近、共同生活和孩子。</p><h4>日子不会因剧情收束而重开</h4><p>每季可做 4 件事，没当差就不领工钱，仍能约会。孩子会随季节长大，也能再添孩子。某段故事有了着落后，点「继续这段生活」即可保留当前家人、营生与未办完的事。</p>'+guideButton()+primary('close','知道了'));break;
+  case 'help':sheet('刚开始怎么玩？','<h4>你为何来京？</h4><p>你从北渠来认领姐姐的遗物，账房却说，报丧后她仍在领钱。尚宫病休，外院争位。点「留下，选条出路」可直接争掌事，也可先约人、当差或核对领钱簿。客居不必入职，喜欢的人也可以慢慢认识。</p><h4>想和谁见面？</h4><p>在「约会」里选人，先看邀约，答应才用行动。「约别人」随时换人，已有关系会保留。做任务时也会在路上偶遇，对方来做什么会说明白，停留或先走都由你决定。</p><h4>感情如何推进？</h4><p>普通好感和恋爱亲密度分开。新的约会、共同经历、说开分歧会增进亲密度，重复闲聊不会刷分。先了解对方的顾虑，再确认关系，往后才有主动亲近、共同生活和孩子。</p><h4>日子不会因剧情收束而重开</h4><p>每季可做 4 件事，没当差就不领工钱，仍能约会。孩子会随季节长大，也能再添孩子。某段故事有了着落后，点「继续这段生活」即可保留当前家人、营生与未办完的事。</p>'+guideButton()+primary('close','知道了'));break;
   case 'restart':sheet('另启新局','<p>开始新局时将覆盖本局进度，已收录的结局保留。</p>'+primary('fresh','重新定身世')+button('close','保留本局','','alt'));break;
   case 'fresh':draft=baseState();setup();break;
   case 'setup':setup();break;
@@ -85,6 +85,7 @@ document.addEventListener('click',e=>{
   case 'family-name-save':if(renameFamilyChild(key,document.getElementById('family-name')?.value)){saveState();lifeClick('family:child:'+key)}break;
   case 'life-continue':if(continueLifeStory()){atTitle=false;commit();go()}break;
   case 'token-buy':if(inLife()&&tokenBuy(key)){commit();dateBox()}break;
+  case 'court-stay':if(inLife()&&stayForCall()){saveState();showLifeEvent()}break;
   case 'date-pick':if(inLife()&&advanceDate(Number(index))){saveState();showLifeEvent()}break;
   case 'life-pick':{
    if(!inLife()||!state.life.open||state.life.result)break;
@@ -114,7 +115,7 @@ document.addEventListener('click',e=>{
    break;
   }
   case 'life-next':afterLifeResult();go();if(state.life.open)showLifeEvent();break;
-  case 'campaign':sheet('三年篇','<p>先从姐姐领钱的疑案开始。新开局会替换旧进度，已经收录的结局保留。</p>'+primary('fresh','自定身世')+button('close','保留本局','','alt'));break;
+  case 'campaign':sheet('三年篇','<p>从尚宫病休那年春天开始。新开局会替换旧进度，已经收录的结局保留。</p>'+primary('fresh','自定身世')+button('close','保留本局','','alt'));break;
   case 'event':showEvent();break;
   case 'choose':
    if(state.eventModal.phase!=='reading')break;

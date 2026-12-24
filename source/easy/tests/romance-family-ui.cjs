@@ -22,8 +22,9 @@ const folder='output/relationship-review/'+(process.env.RUN||'local');fs.mkdirSy
    for(const file of fs.readdirSync('output/romance-fixtures')){
     const data=JSON.parse(fs.readFileSync('output/romance-fixtures/'+file,'utf8'));
     await load(data);await p.locator('#folio[open] [data-do=life-pick]').first().waitFor();await ready();await check();
-    const opts=p.locator('#folio[open] [data-do=life-pick]');assert.equal(await opts.count(),2);
-    const last=opts.last();await last.scrollIntoViewIfNeeded();
+    const replies=p.locator('#folio[open] [data-do=life-pick]:not([data-thread])');
+    assert.equal(await replies.count(),2);
+    const last=replies.last();await last.scrollIntoViewIfNeeded();
     assert(await last.evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}));
     if(['shen-return.json','pei-friction.json','du-touch.json','luo-touch.json'].includes(file))await p.screenshot({path:folder+'/'+w+'-'+file.replace('.json','.jpg'),quality:90});
     await last.tap();await p.locator('.consequence').waitFor();await check();
@@ -45,6 +46,15 @@ const folder='output/relationship-review/'+(process.env.RUN||'local');fs.mkdirSy
      if(id===ids[0])await p.screenshot({path:folder+'/'+w+'-'+name+'.jpg',quality:91});
      await life('family:album');
     }
+   }
+   // Isolate the two repaired alpha edges using the same age fixtures.
+   for(const [year,stage] of [[1,'toddler'],[6,'school']]){
+    const data=JSON.parse(fs.readFileSync('output/family-fixtures/age-'+year+'.json','utf8'));
+    const child=data.life.children[0];
+    Object.assign(child,{appearanceParent:'bo',siblingIndex:3,appearanceVariant:'d'});
+    await load(data);await life('romances');await life('family:album');await life('family:child:'+child.id);await ready();await check();
+    assert((await p.locator('#folio .profile img').getAttribute('src')).endsWith('/bo/d/'+stage+'.webp'));
+    await p.screenshot({path:folder+'/'+w+'-bo-d-'+stage+'.jpg',quality:94});
    }
    assert.deepEqual(errors,[]);console.log('PASS',w,'45 romance scenes, all choices, four siblings, two households, five age boundaries and saved-state portraits');
   }finally{await b.close()}

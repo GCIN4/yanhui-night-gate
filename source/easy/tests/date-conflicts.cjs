@@ -26,19 +26,20 @@ vm.runInNewContext(src+'\nlet state;('+function(){
    assert(advanceDate(0));
   }
   assert.equal(c().result.together.phase,'reply');reload();
-  assert(advanceDate(0));assert(advanceDate(-1));reload();afterLifeResult();reload();
+  assert(advanceDate(i===3?1:0));assert(advanceDate(-1));reload();afterLifeResult();reload();
  };
  const names=Object.keys(courtships);assert.equal(names.length,15);
  const line=new Set();let endings=0;
  for(const id of names){
   beginLife(baseState(),true);take('register',a=>a.guest);
   f.date(id,'date0');f.date(id,'public');f.raise(id,6);
-  assert(!romanceRead(id).tension);talk(id,2);
+  assert(!romanceRead(id).tension);talk(id,dateLetterVoices[id].reply);
+  assert(!romanceRead(id).distantReply);talk(id,3);
   assert(!romanceRead(id).tension);const first=JSON.stringify(state);
   f.season();f.season();
   const waited=JSON.stringify(state);
   talk(id,0);assert(!romanceRead(id).tension);assert(!romanceRead(id).distantReply);
-  state=loadState(waited);talk(id,2);
+  state=loadState(waited);talk(id,3);
   assert(isLover(id));assert.equal(romanceRead(id).tension?.key,'date-talk',id);
   assert(!romanceFamilyReady(id));assert(!incomingEligible(id,'early'));
   assert.match(romanceGuidance(id),/纳妾|分开/);
@@ -59,9 +60,9 @@ vm.runInNewContext(src+'\nlet state;('+function(){
    }else assert(!romanceRead(id).secondHouse);
    assert(!loveDecision(id).options.some(a=>a.dateChoice));endings++;
   }
-  state=loadState(first);talk(id,2);assert(!romanceRead(id).tension);
+  state=loadState(first);talk(id,3);assert(!romanceRead(id).tension);
   // A repaired disagreement also supplies a reason even with no long gap.
-  state=loadState(first);romanceRecord(id).repairs=1;talk(id,2);
+  state=loadState(first);romanceRecord(id).repairs=1;talk(id,3);
   assert.match(loveDecision(id).body,/闹过别扭/);
  }
  assert.equal(line.size,15);assert.equal(endings,47);

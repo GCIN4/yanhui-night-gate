@@ -15,7 +15,8 @@ function statGuide(){
   const due=c?Object.keys(c.bonds).filter(id=>bondOf(id).step===2&&bondOf(id).due===c.s&&!bondOf(id).betrayed):[];
   const wage=c?.easy&&job&&c.worked?'按现在的情况，季末能领 '+expectedWage()+' 钱。':c?.worked?'这季当过差了。没被扣钱的话，能领 '+((c.payGrade??j.level)+2+(c.perks.craft>=2?2:0))+' 钱。':c?.stock.letter?'有荐书，这季不当差也能拿工钱。':'想挣钱，先去当一次差。';
   if(end||c?.s===12)body+=p(end?'这是你离开外院时的记录。':'三年已满。现在可以选留下、出宫或继续查案。');
-  else if(!job)body+=p(c?.flags.intro?'挑一份你想试的差事，以后能换。四处都能查姐姐的事。':'点「选人赴约」先认识人。也能查账或选差事。');
+  else if(c?.intent==='court'&&left)body+=p(courtStep().reason);
+  else if(!job)body+=p(c?.flags.intro?'客居时也能约会、争权或做零工。想领俸钱再去选差事。':'点「留下，选条出路」登记住处。想先问姐姐的事，就翻开领钱簿。');
   else if(!left)body+=p('这季的事做完了。再做一个决定，就能结算工钱。');
   else {
    body+=p('这季还能做 '+left+' 件事。'+wage);
@@ -24,6 +25,7 @@ function statGuide(){
    else if(c.easy&&!due.length&&typeof nextStep==='function')body+=p(nextStep()?.reason);
    else if(!due.length&&c.worked&&!built('record'))body+=p('想查姐姐怎么死的，打开「手记」就能接着查。');
   }
+  if(c?.easy)body+=fold('争权与用人 · 不当差也能升吗','可以。打开「安排日程」里的「争权与用人」。荐人、采买、门禁，先挑一处，再找人合作。初见花一次行动，回信免费，谈谁做主再花一次。','共管要对方肯帮忙。夺过来，本季就能用，下季要重新谈。想不靠对方就预留三钱，自立班底。','有一处支持就能当掌事，两处当总领，三处拿印。每季最多升一次。升官后每季可免费下一道令。');
   body+=fold('好感与亲密度 · 恋爱怎么推进','好感代表平日来往，亲密度代表你们真正共同经历过什么。重复闲聊、反复送同一件东西不会刷高亲密度。','先赴约、再了解对方的顾虑。亲密度到 3，且已经过一季或兑现过共同的事，才能确认交往。交往后还会有分歧、修复和主动亲近。接吻、牵手都能按你愿意的距离推进。','亲密度到 2、4、6，可以参与三段个人往事。达到 6 且已有彼此愿意的亲近，可以商量孩子或共同生活。另约别人不会自动分手，隐瞒被发现会影响具体人物的信任，修复需要再谈。剧情收束后可在同一存档继续生活。');
   body+=fold('行动次数 · 这季能做什么',
    '每季能做 4 件事。想升职就当差，接私活在「换个安排」里选「接活或办差」，想交朋友就去拜访，想查案就出门打听。也可以只做自己喜欢的事。',
