@@ -276,6 +276,8 @@
   more.hidden=true;
   paper.append(more);
   const rows=[...body.querySelectorAll('button.row,button.alt,button.vermilion')];
+  const reason=body.querySelector('#vow-reason');
+  const lastAnswer=page==='choice'&&rows.filter(r=>r.dataset.do==='life-pick'&&!r.disabled).at(-1);
   function update(){
    if(book.classList.contains('in-scene')){
     const room=innerHeight-paper.offsetHeight;
@@ -286,7 +288,8 @@
    const remaining=body.scrollHeight-body.scrollTop-body.clientHeight;
    const needed=body.scrollHeight-body.clientHeight-(more.hidden?0:more.offsetHeight)>4;
    const next=page==='court'?rows.filter(r=>r.dataset.key?.startsWith('court:')&&r.style.getPropertyValue('--portrait')&&r.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom+1).length:0;
-   const label=next?'还有 '+next+' 人　↓':'向下看更多　↓';
+   const below=lastAnswer&&lastAnswer.getBoundingClientRect().bottom>body.getBoundingClientRect().bottom+2;
+   const label=next?'还有 '+next+' 人　↓':below?'向下看选项　↓':'向下看更多　↓';
    const text=remaining<=4?'回到开头　↑':label;
    if(more.textContent!==text)more.textContent=text;
    more.hidden=!needed;
@@ -295,9 +298,11 @@
    if(body.scrollHeight-body.scrollTop-body.clientHeight<=4){
     body.scrollTo({top:0,behavior:motion?'smooth':'instant'});return;
    }
-   const edge=body.getBoundingClientRect().bottom;
+   const {bottom:edge,top}=body.getBoundingClientRect();
    const first=rows.find(row=>row.getBoundingClientRect().bottom>edge+2);
-   const offset=first?first.getBoundingClientRect().top-body.getBoundingClientRect().top:0;
+   // Include the unlock condition when scrolling to the two locked routes.
+   const showReason=reason&&first?.getAttribute('aria-describedby')===reason.id&&reason.getBoundingClientRect().top>top+20;
+   const offset=first?(showReason?reason:first).getBoundingClientRect().top-top:0;
    body.scrollBy({top:offset>20?Math.min(offset,body.clientHeight*.84):body.clientHeight*.8,behavior:motion?'smooth':'instant'});
   };
   body.addEventListener('scroll',update,{passive:true});
@@ -329,6 +334,16 @@
   const c=inLife()?state.life:null;
   const [type,person]=(page==='choice'?c?.open||'':page==='receipt'?c?.previous?.key||'':'').split(':');
   const theme=['court','love','visit','letter','arc','reckoning','intimate','trouble','errand-trouble','rumor'].includes(type)?personalScenes[person]:null;
+  if(type==='love'&&theme&&body.querySelector('.quote .headshot')&&stageEl.dataset.face===person){
+   body.parentElement.classList.add('meeting');
+   // A status line belongs to the interface, not the speaker's dialogue.
+   const p=body.querySelector('.quote p'),line=p?.firstChild;
+   if(line?.nodeType===3&&/^亲密度 \d+ · /.test(line.data)&&line.nextSibling?.nodeName==='BR'){
+    const status=make('small','meeting-status',line.data);
+    line.nextSibling.remove();line.remove();
+    p.before(status);
+   }
+  }
   if(theme){
    book.dataset.tone=person;
    book.style.setProperty('--thread-color',theme[1]);
@@ -597,6 +612,10 @@
  function brief(s,type){
   if(type==='first')return '';
   if(type==='love'){
+   if(s==='用 1 次行动。普通相见不反复增加亲密度，新的往事和共同经历会推进关系。')return '行动 1 次 · 重复赴约不加亲密度';
+   if(s==='用 1 次行动。再认识彼此一面。'||s==='用 1 次行动。说出你自己的想法。'||s==='用 1 次行动。对方会记住这回的做法。'||s==='用 1 次行动。按你愿意的距离相处。')return '行动 1 次';
+   if(s==='不花行动，不改变关系。')return '不耗行动 · 关系不变';
+   if(s==='用 1 次行动，途中可以暂停。')return '行动 1 次 · 可暂停';
    if(/^和.+一起决定，往后相见还会提起。$/.test(s))return '';
    if(/^先向.+道别，原先的相伴之约也会取消。$/.test(s))return '原相伴之约取消';
   }
@@ -625,7 +644,8 @@
   const type=inLife()?state.life.open?.split(':')[0]:null;
   for(const h of body.querySelectorAll('button[data-key^="arc:"] small')){
    const s=h.textContent.split('。')[0];
-   if(/^亲密度 \d+ \/ \d+$/.test(s))h.textContent=s;
+   if(h.textContent.endsWith('。先看清这件事，再决定如何回应。'))h.textContent='先听经过，选定后用 1 次行动';
+   else if(/^亲密度 \d+ \/ \d+$/.test(s))h.textContent=s;
    else if(/^第 \d+ 段$/.test(s))h.textContent=s+' · 选定耗 1 次行动';
   }
   const rows=Array.from(body.querySelectorAll('button[data-do=life-pick] small'));

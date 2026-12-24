@@ -28,11 +28,20 @@ vm.runInNewContext(source+'\nlet state;('+function(){
   const d=loveDecision(id);assert(d.options.every(o=>!['public','private'].includes(o.loveAct)),id);
   assert(take('love:'+id,o=>o.romanceStep==='return'&&romanceStory(id).return.options[o.romanceChoice].delta>0&&!romanceStory(id).return.options[o.romanceChoice].tension).length>=100);
   assert.equal(intimacy(id),2);date(id,'smalltalk:0');assert.equal(intimacy(id),3);
-  assert(loveDecision(id).options.filter(o=>['public','private'].includes(o.loveAct)).every(o=>o.locked));
+  const wait=loveDecision(id),blocked=wait.options.filter(o=>['public','private'].includes(o.loveAct));
+  assert.equal(blocked.length,2,id);
+  assert(wait.confessionGate&&blocked.every(o=>o.locked===wait.confessionGate),id);
+  assert(!wait.body.includes(courtships[id].yes)&&wait.body.includes(almostSpoken[id][1]),id);
+  assert(!wait.body.includes(wait.confessionGate),id);
+  assert.equal(new Set(Object.values(almostSpoken).map(x=>x[1])).size,15);
+  const saved=JSON.stringify(wait);saveState();state=loadState();
+  assert.equal(JSON.stringify(loveDecision(id)),saved,id+' hesitation changed after reload');
   season();
   // An established fulfilled promise isolates the personality requirement.
   if(typeof romanceMotiveGate==='function'&&romanceMotiveGate(id))state.life.bonds[id]={step:3,like:2};
   if(typeof romanceMotiveGate==='function'&&romanceMotiveGate(id))(state.life.romanceMotives??={})[id]={fulfilled:true};
+  const ready=loveDecision(id);
+  assert(!ready.confessionGate&&ready.body.includes(courtships[id].yes),id);
   date(id,'public');assert(isLover(id));assert.equal(intimacy(id),3);
   room();take('love:'+id,o=>o.romanceStep==='friction'&&romanceStory(id).friction.options[o.romanceChoice].delta>0&&!romanceStory(id).friction.options[o.romanceChoice].tension);
   assert.equal(intimacy(id),4);

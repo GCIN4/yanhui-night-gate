@@ -42,8 +42,9 @@ function romanceConfessionGate(id){
  if(p.tension)return '上回的话还没说开。先听听对方介意的是什么。';
  if(!p.journey.return)return romanceStory(id)?.barrier||'先再见一面，了解彼此为何犹豫。';
  if(intimacy(id)<3)return '你们刚开始了解彼此。再单独聊一回，或一起做件事。';
- if(state.life.s<=p.firstSeason&&!romanceSharedHistory(id))return '这季刚认识，先留些时间。下季再来，或先兑现对方的托付。';
- return typeof romanceMotiveGate==='function'?romanceMotiveGate(id):'';
+ const motive=typeof romanceMotiveGate==='function'?romanceMotiveGate(id):'';
+ if(state.life.s<=p.firstSeason&&!romanceSharedHistory(id))return '下季再来，或现在陪对方办完一段往事、兑现一次托付。'+motive;
+ return motive;
 }
 function romanceFamilyReady(id){
  const p=romanceRead(id);
@@ -97,6 +98,24 @@ function romanceSmallTalk(id){
   move('这回先告辞，改日再约','不花行动，不改变关系。','你说起手边还没办完的事。'+name+'将东西收好，送你走到街口，约定下回再说。',{}, {loveAct:'journey:later:0',free:true})
  ],id,venues[courtships[id].place][1]);
 }
+// The first confession is saved for the meeting where the player can answer it.
+const almostSpoken={
+ lu:['马厩门口的风','陆含章正往门楣上拴一截红绸。你说马厩也要办喜事了？\n“看风的。绸子往东飘，就能去河堤放纸鹞。”\n小卒在里头嚷：“陆哥，河堤在西边！”\n他跳下凳子，掸了掸手。“那就往西飘也成。反正我有空。”'],
+ shen:['借你的笔','沈既白说借支笔。你把笔递过去，瞥见案上整整一排，笔尖还湿着。\n“这支顺手。”他低头写了几个字，停笔时耳根有些红。\n你侧过脸，这才看清纸上写的是你的名字。'],
+ he:['一钱香','贺行舟替你把香包扎好，照例拨了两下算盘。你伸手掏钱，他却把算盘转过来。\n“瞧清楚，今日算的是我欠你的。”\n“欠什么？”\n“上回你来，光顾着做生意，晾了你小半个时辰。今晚赔你。”'],
+ du:['船钱','杜晚汀把跳板搭下来，看你往船舱里张望，笑道：“别找了，没旁人。”\n“包你一条船，得多少钱？”\n他解开缆绳，往你手里一递。“今儿换我坐你的船。走多远，你说了算。”'],
+ pei:['悔棋','裴令仪指尖压着白子，迟迟不落。你探头一看，分明只差一步就赢了。\n“郡王也怕输？”\n“怕赢。”他把棋子放回盒里，“上回我一赢，你起身就走。今日总得叫我想个留客的法子。”'],
+ xu:['夹在书里的花','许望舒把书递来时，一枝小花从书里滑到你膝上。\n“这花也借我？”\n他俯身去捡，手停在半道。“书得还。花……我挑了一早上，你收着吧。”'],
+ yan:['多点的一盏灯','严无咎点灯向来从东到西，一盏也不会错。今晚他却在西廊来回走了两趟。\n你说那盏灯已经点过了。\n“知道。”他将灯罩摁紧，“你回去那段路有块松砖。等你过去，我再走。”'],
+ wen:['听漏的半句','闻照坐在长凳上，照旧把右耳偏向你。你说台上的小生唱得好，他嗯了一声。\n隔了半晌，你小声补了一句：“还没你好。”\n鼓点忽然空了一拍。闻照没回头，肩膀却轻轻抖着。'],
+ bo:['没写进簿子的日子','柏应时翻开随身的小历，满满一页，独有明日空着。\n“奇了，明日没人过生辰？”\n他指给你看。原来那格里有一行极淡的字，擦过两遍，还剩一个“等”字。\n“得先问你，明日忙不忙？”'],
+ qiu:['靠岸','船头挨了岸，邱照野还坐着不动。你催他收缆，他抬脚给你看，绳结早在脚边打好了。\n“岸上那帮人见了我，三句话离不开粮船。”他把草帽搁到一边，“让我再听你说会儿闲话。”'],
+ ji:['一篮桑葚','季沉香把竹篮往你这边推了推。大颗的桑葚都在你手边。\n“给旁人也这么挑？”\n她挑了一粒最紫的放进自己嘴里，眼睛弯起来。“旁人来，只有药渣。”'],
+ mei:['荷包里的响声','孟小满一见你就捂住荷包。里头叮当一响，她叹了口气。\n“攒了好些天，打算请你吃顿好的。你可别又抢着付账。”\n她凑近耳语：“我连掌柜的都说好了。他敢收你的，我就拆了他袖口那朵花。”'],
+ shao:['歇半日','隔壁掌柜问邵明珠，铺子最近怎么总歇半日。\n“赚够了呗。”她说。\n你才走出两步，她就追上来，压低了嗓子。“别信。你要是有空，明日我还能再少赚半天。”'],
+ luo:['量错的袖长','罗绾青把软尺在你腕上绕了一圈，又绕了一圈。\n你忍不住笑：“哪有人量袖长只量手腕的？”\n“我知道。”她松开尺子，指尖还搭在那里，“量完，你就要走了。”'],
+ rong:['留座','容砚秋看戏爱坐过道，遇上有人传唤，抬脚就走。今日她却挨着墙坐，把外头的位置留给了你。\n“今儿不怕有人来叫？”\n她从袖中掏出两把瓜子，分你一把。“我告了假。陪你把这出戏看完。”']
+};
 function progressiveLoveDecision(id){
  if(!state.life.easy)return classicLoveDecision(id);
  const r=loveEntry(id),p=romanceRead(id),conflict=secretPairs().find(q=>q.hurt===id);
@@ -127,7 +146,19 @@ function progressiveLoveDecision(id){
    if(['meet','flirt'].includes(act))o.hint='用 1 次行动。普通相见不反复增加亲密度，新的往事和共同经历会推进关系。';
   }
  }
- if(r.stage==='met'&&gate)d.body=gate+'\n'+d.body;
+ if(r.stage==='met'&&gate&&d.options.some(o=>o.locked===gate)){
+  const waiting=almostSpoken[id];
+  if(waiting){
+   d.title=correspondents[id][0]+' · '+waiting[0];
+   d.body='亲密度 '+intimacy(id)+' · '+loveStatus(id)+'\n'+waiting[1];
+   const t=courtships[id],callback=t.reply[r.memory];
+   if(callback){
+    d.dateMemory={name:t.dates[r.memory][2],text:callback};
+    d.body+='\n'+callback;
+   }
+   d.confessionGate=gate;
+  }
+ }
  if(isLover(id)&&!p.contacts.length&&!romanceJourneyReady(id,'touch'))d.body+='\n你们已经交往，还在摸索彼此舒服的距离。听对方说说过去，或一起办完一件事，再来见面会有新话。';
  if(typeof addDateLevelOption==='function')addDateLevelOption(id,d);
  if(typeof dateFlirts!=='undefined'&&dateFlirts[id]&&dateAtHome(id)&&intimacy(id)>=8){

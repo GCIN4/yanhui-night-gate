@@ -441,7 +441,18 @@ function showLifeEvent(){
  }
  const kid=c.open.startsWith('family:request-')&&familyChildren().find(ch=>ch.id===c.open.slice('family:request-'.length));
  const portrait=kid?'<span class="headshot"><img class="acting" src="'+childPortraitSrc(kid)+'" alt=""></span>':d.face&&c.open!=='first'?'<span class="headshot"><img class="acting" src="'+performanceSrc(d.face,moodFor(d.face))+'" alt=""></span>':'';
- const choices=d.options.map((o,i)=>({o,i})).sort((a,b)=>c.easy?Number(!!a.o.locked)-Number(!!b.o.locked):0).map(({o,i})=>button('life-pick','<i class="door"><i></i><i></i></i><span>'+o.title+'<small>'+(o.locked||o.hint)+'</small></span><b>›</b>','','row','data-index="'+i+'" '+(o.thread?'data-thread="'+o.thread+'" ':'')+(o.tool?'data-secret ':'')+(o.locked?'disabled':''))).join('');
+ // Keep the scene's original choice indices. Only the display order changes.
+ const ordered=d.options.map((o,i)=>({o,i})).sort((a,b)=>c.easy?Number(!!a.o.locked)-Number(!!b.o.locked):0);
+ const sharedGate=d.confessionGate;
+ const firstLocked=sharedGate&&ordered.find(({o})=>o.locked===sharedGate);
+ const choices=ordered.map(({o,i})=>{
+  const together=sharedGate&&o.locked===sharedGate;
+  const intro=together&&firstLocked.i===i?'<div id="vow-reason"><strong>何时能定下关系</strong>'+escapeHTML(sharedGate)+'</div>':'';
+  const relation={public:'公开交往',private:'秘密交往',open:'坦白',affair:'隐瞒',replace:'分手后交往'}[o.loveAct];
+  const hint=together?(relation?'<em class="vow-route">'+relation+'</em>':''):'<small>'+(o.locked||o.hint)+'</small>';
+  const attrs='data-index="'+i+'" '+(o.thread?'data-thread="'+o.thread+'" ':'')+(o.tool?'data-secret ':'')+(o.locked?'disabled ':'')+(together?'aria-describedby="vow-reason"':'');
+  return intro+button('life-pick','<i class="door"><i></i><i></i></i><span>'+o.title+hint+'</span><b>›</b>','','row',attrs);
+ }).join('');
  const site=c.open.startsWith('site:')?c.open.slice(5):null;
  if(site){
   const shop=site==='market'?lbutton('shop','买东西','先看价钱，买下才花 1 次行动'):'';
@@ -456,7 +467,11 @@ function showLifeEvent(){
  const stuck=d.options.every(o=>o.locked);
  const fallback=stuck&&lifeReady('site:wharf')?lbutton('site:wharf','先去南埠运货','挣三钱，再回来办事'):'';
  const other=c.open.startsWith('hearing:')?lbutton('later','先收下口信，改天再谈','不放弃这条线索，查案手记能重开'):c.easy&&c.open.startsWith('venture:')?button('close','先不决定，保留进度','','alt'):c.open==='rest'?lbutton('skip','跳到下一季','查看将错过的事，确认后才过季')+(lifeReady('early')?lbutton('early','提前离宫，选择结局','先看去处，选定才结束本局'):''):'';
- lifeSheet(d.title,'<div class="quote">'+portrait+'<p>'+escapeHTML(d.body).replaceAll('\n','<br>')+'</p></div>'+questionMarkup()+safeguard+'<div class="list">'+choices+'</div>'+threadLinks+favors+fallback+other+(c.fromSite?lbutton('site:'+c.fromSite,'回到'+venues[c.fromSite][0]+'，做别的事'):'')+guideButton());
+ // Show the first outing as an optional recollection, separate from today's conversation.
+ const memory=d.dateMemory;
+ const dialogue=memory?d.body.replace('\n'+memory.text,''):d.body;
+ const recall=memory?'<details class="records date-memory"><summary>初约 · '+escapeHTML(memory.name)+'</summary><p>'+escapeHTML(memory.text)+'</p></details>':'';
+ lifeSheet(d.title,'<div class="quote">'+portrait+'<p>'+escapeHTML(dialogue).replaceAll('\n','<br>')+'</p></div>'+questionMarkup()+safeguard+'<div class="list">'+choices+'</div>'+threadLinks+favors+fallback+other+recall+(c.fromSite?lbutton('site:'+c.fromSite,'回到'+venues[c.fromSite][0]+'，做别的事'):'')+guideButton());
 }
 function lifeClick(key){
  if(state.life?.easy&&key.startsWith('family:rename-')){

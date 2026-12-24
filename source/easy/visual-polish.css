@@ -1498,3 +1498,39 @@ dialog[data-modal][open].in-scene{box-shadow:0 0 0 150vmax #04101c22}
  #stage,#weather,.fallback,.background,.wash{top:0;left:0;right:0;bottom:0}
  #folio[data-modal][open]{width:100%;box-sizing:border-box}
 }
+
+/* 约会时保留说话人的视线。共享的交往条件只排一次，选项保留原来的禁用状态。 */
+#folio.in-scene[open] .meeting .meeting-status{
+ display:flex;align-items:center;gap:.7em;margin:0 0 5px;font-size:max(14px,.86em);
+ color:var(--vow,#efc880);letter-spacing:.04em;line-height:1.5
+}
+#folio.in-scene[open] .meeting .meeting-status:after{
+ content:"";height:1px;flex:1;background:linear-gradient(to right,currentColor,transparent);opacity:.35
+}
+#folio.in-scene[open] #vow-reason{
+ margin-top:9px;display:block;line-height:1.6;font-size:max(15px,.92em);
+ color:#e0d9c9;padding:9px 0 4px;border-top:1px solid #cfac704d
+}
+#folio.in-scene[open] #vow-reason strong{
+ color:var(--vow,#f3d196);display:block;font-weight:550;font-size:1.06em;margin-bottom:3px;letter-spacing:.06em
+}
+#folio.in-scene[open] .list .row[aria-describedby=vow-reason]:disabled{
+ border:0;border-bottom:1px solid #bca06e29;background:none;box-shadow:none;margin:0;
+ min-height:36px;gap:10px;padding:6px 0
+}
+#folio.in-scene[open] .list .row[aria-describedby=vow-reason]:disabled:before{display:none}
+#folio.in-scene[open] .list .row[aria-describedby=vow-reason]:disabled .number{
+ width:16px;flex-basis:16px;height:16px;border:0;border-radius:0;color:transparent;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23b2b9b7' stroke-width='1.3'%3E%3Crect x='3.5' y='8' width='13' height='10' rx='1.5'/%3E%3Cpath d='M6 8V6a4 4 0 018 0v2M10 12v3'/%3E%3C/svg%3E") center/contain no-repeat
+}
+#folio.in-scene .list .row[aria-describedby=vow-reason]:disabled span{
+ flex:1;font-size:max(15px,.95em);font-weight:400;display:flex;align-items:center;gap:12px
+}
+#folio .vow-route{margin-left:auto;flex:none;font-size:.91em;letter-spacing:0;color:#d9c5a5;font-style:normal}
+@media(orientation:portrait) and (min-height:530px) and (max-width:680px){
+ #folio.in-scene[open] .paper.meeting{max-height:78svh}
+ #folio.in-scene[open] .paper.meeting .quote{margin:9px 0 13px}
+}
+@media(orientation:portrait) and (min-height:720px) and (max-width:680px){
+ #folio.in-scene[open] .paper.meeting{max-height:73svh}
+}
