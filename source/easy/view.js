@@ -47,9 +47,25 @@ const hours=['初更','二更','二更末','三更','四更','五更','破晓'];
 function scenery(key,face=key==='cover'?'rong':SCENES[key]?.npc){
  const srcFace=face?performanceSrc(face,moodFor(face)):'';
  if(stage.dataset.scene===key&&stage.dataset.look===srcFace)return;
+ // Keep the last decoded pose of this speaker while the next one downloads.
+ const prior=face&&stage.dataset.face===face?stage.querySelector('img.cast'):null;
+ const preview=prior?.naturalWidth?prior.getAttribute('src'):prior?.dataset.preview;
  stage.dataset.scene=key;stage.dataset.look=srcFace;stage.dataset.face=face||'';
  const src=key==='cover'?SCENE_PHOTO.arrival:backdrops[key]||backdrops.arrival;
- stage.innerHTML=`<div class="fallback">${SCENE_ART[key]||SCENE_ART.arrival}</div><img class="background" alt="" src="${src}">${face?`<img class="cast" alt="" src="${srcFace}">`:''}<div class="wash"></div>`;
+ stage.innerHTML=`<div class="fallback">${SCENE_ART[key]||SCENE_ART.arrival}</div><img class="background" alt="" src="${src}">${face?`<img class="cast" alt="" fetchpriority="high" src="${srcFace}">`:''}<div class="wash"></div>`;
+ if(preview&&preview!==srcFace){
+  const current=stage.querySelector('img.cast');
+  if(!current.complete){
+   current.dataset.preview=preview;
+   current.style.aspectRatio='auto 2 / 3';
+   current.style.background='url("'+preview+'") center / contain no-repeat';
+   current.addEventListener('load',()=>{
+    current.style.removeProperty('background');
+    current.style.removeProperty('aspect-ratio');
+    delete current.dataset.preview;
+   },{once:true});
+  }
+ }
 }
 const preloaded=new Map();
 function render(){

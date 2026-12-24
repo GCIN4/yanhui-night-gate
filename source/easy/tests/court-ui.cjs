@@ -7,12 +7,17 @@ fs.mkdirSync(dir,{recursive:true});
   const b=await engine.launch(engine===chromium?{channel:'chrome'}:{});
   const p=await b.newPage({viewport:{width:w,height:h},isMobile:true,hasTouch:true,reducedMotion:'reduce'});
   const errors=[];p.on('pageerror',e=>errors.push(String(e)));p.on('response',r=>{if(r.status()>=400)errors.push(r.url())});
-  p.setDefaultTimeout(4300);
+  p.setDefaultTimeout(12500);
+  let resume,waiting;
+  if(process.env.SLOW_POSE){
+   const held=new Promise(r=>{resume=r});
+   waiting=new Promise(resolve=>p.route('**/men5/shen/apart.webp',async route=>{resolve();await held;await route.continue()}));
+  }
   const active=()=>p.locator('#folio[open],body:not(:has(dialog[open])) main');
   const tap=async s=>{const el=active().locator(s).first();await el.scrollIntoViewIfNeeded();await el.tap()};
   const act=a=>tap('[data-do="'+a+'"]'),life=k=>tap('[data-key="'+k+'"]'),beat=i=>tap('[data-do=date-pick][data-index="'+i+'"]');
   const shot=async tag=>{
-   await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>i.offsetWidth&&!i.hidden).map(i=>i.decode()))});
+   await p.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].filter(i=>!i.hidden&&(i.offsetWidth||i.matches("#stage img.cast"))).map(i=>i.decode()))});
    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
    if(['work','risk','apart','shen'].includes(tag)){
     const visible=await p.locator('#stage img.cast').evaluate(el=>el.naturalWidth>0&&el.getBoundingClientRect().height>100&&getComputedStyle(el).opacity>.1);
@@ -39,7 +44,14 @@ fs.mkdirSync(dir,{recursive:true});
    await p.locator('[data-do=date-pick]').first().waitFor();assert.equal(await active().innerText(),before);
    await beat(-1);await act('life-follow');await act('life-pick');await beat(1);await beat(-1);
    await act('life-follow');await act('life-pick');await beat(1);await beat(-1);await shot('letter');
-   await act('life-follow');await act('life-pick');await shot('risk');await beat(1);await shot('apart');await beat(0);await beat(-1);await act('life-follow');
+   await act('life-follow');await act('life-pick');await shot('risk');await beat(1);
+   if(waiting){
+    await Promise.race([waiting,p.waitForTimeout(3500)]);
+    const pose=await p.locator('#stage img.cast').evaluate(i=>[i.dataset.preview,i.offsetWidth,getComputedStyle(i).backgroundImage]);
+    await p.screenshot({path:dir+'/'+w+'-held.jpg'});
+    resume();assert(pose[0]?.endsWith('/work.webp')&&pose[1]>100&&pose[2].includes('work.webp'),JSON.stringify(pose));
+   }
+   await shot('apart');assert.equal(await p.locator('#stage img.cast').getAttribute('data-preview'),null);await beat(0);await beat(-1);await act('life-follow');
    await life('court:rise');await shot('promotion');await act('life-pick');await act('life-follow');await shot('order');await life('court:order');await act('life-pick');
    await p.locator('.consequence').waitFor();await shot('earned');assert((await active().innerText()).includes('技能点'));
    if(process.env.ALL_RANKS){
