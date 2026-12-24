@@ -9,13 +9,104 @@
 <link rel="preload" href="assets/generated/scenes/scene-arrival.webp" as="image">
 <link rel="preload" href="assets/distinct/rong.webp" as="image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='3' y='3' height='58' width='58' fill='%23912820'/%3E%3Ctext x='8' y='49' fill='%23fff2cd' font-size='48'%3E雁%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="3e129317a3-style.css">
+<style>
+html{background:#08131b;color:#f5e1ba}
+#arrival-gate{position:fixed;z-index:2147483600;inset:0;top:0;right:0;bottom:0;left:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto;box-sizing:border-box;text-align:center;padding:22px;font:16px/1.75 "Songti SC",serif;background:linear-gradient(#08152191,#08131bf5),url("assets/generated/scenes/scene-arrival.webp") center/cover,#08131b}
+#arrival-gate[hidden],#arrival-gate [hidden]{display:none}
+#arrival-gate strong{font:normal 38px/1.55 "Songti SC",serif;letter-spacing:.32em;padding-left:.32em}
+#arrival-gate small{display:block;font-size:14px;letter-spacing:.1em;margin:12px auto 18px;max-width:24em}
+#arrival-gate a{display:inline-block;padding:10px 22px;min-height:24px;color:#ffebbd;text-decoration:none;border:1px solid #d5b178}
+#arrival-gate i{position:relative;width:140px;height:1px;background:#b699634d;overflow:hidden;margin:16px 0 0}
+#arrival-gate i:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,#ffe0a0,transparent);animation:arriving 1.8s infinite}
+@keyframes arriving{from{transform:translateX(-90%)}to{transform:translateX(90%)}}
+@media(prefers-reduced-motion:reduce){#arrival-gate i:before{animation:none}}
+</style>
+<script>
+(function(){
+ var slow,failed=false,painted=false,ready=false;
+ function message(copy){
+  var node=document.getElementById('arrival-note');
+  if(!node)return;
+  node.textContent=copy;
+  var link=document.getElementById('arrival-retry');
+  link.href=(/phone[.]html$/.test(location.pathname)?'index.html':'phone.html')+'?retry='+Date.now();
+  link.textContent=/phone[.]html$/.test(location.pathname)?'重试标准入口':'切换到手机入口';link.hidden=false;
+ }
+ function problem(copy){failed=true;clearTimeout(slow);message(copy)}
+ function finish(){
+  if(!ready||!painted||failed)return;
+  clearTimeout(slow);
+  document.getElementById('arrival-gate').hidden=true;
+ }
+ window.yanArrival={
+  start:function(){
+   if(failed){message('没能载入游戏。请检查网络后重试，或用系统浏览器打开。');return}
+   if(document.getElementById('arrival-style').sheet)painted=true;
+   slow=setTimeout(function(){message('还在等游戏文件。网络慢时可以稍等，或点下方重试。')},8000);
+  },
+  styleReady:function(){painted=true;finish()},
+  styleFailed:function(){problem('画面没有下载完。请检查网络后重试。')},
+  done:function(){
+   var link=document.getElementById('arrival-style');
+   if(link.sheet){link.media='all';painted=true}
+   ready=true;finish()
+  }
+ };
+
+ addEventListener('error',function(e){
+  if(ready&&painted)return;
+  var tag=e.target;
+  if(tag===window||tag.id==='arrival-style'||tag.tagName==='SCRIPT')problem('游戏没能载入。请重试，或复制网址到 Safari、Chrome 打开。');
+ },true);
+ // Basic compatibility for older iOS and embedded Android views.
+ function method(obj,key,fn){if(!obj[key])Object.defineProperty(obj,key,{value:fn,configurable:true,writable:true})}
+ method(Object,'fromEntries',function(pairs){var obj={};Array.from(pairs).forEach(function(p){Object.defineProperty(obj,p[0],{value:p[1],writable:true,enumerable:true,configurable:true})});return obj});
+ method(Object,'hasOwn',function(o,k){return Object.prototype.hasOwnProperty.call(o,k)});
+ method(Array.prototype,'at',function(n){return this[n<0?this.length+n:n]});
+ method(String.prototype,'at',Array.prototype.at);
+ method(Array.prototype,'findLast',function(fn,scope){for(var i=this.length-1;i>=0;i--)if(fn.call(scope,this[i],i,this))return this[i]});
+ method(String.prototype,'replaceAll',function(a,b){return typeof a==='string'?this.split(a).join(b):this.replace(a,b)});
+ method(Element.prototype,'replaceChildren',function(){while(this.firstChild)this.removeChild(this.firstChild);this.append.apply(this,arguments)});
+ var match=window.matchMedia;
+ if(!match||!match.call(window,'all').addEventListener){
+  window.matchMedia=function(query){
+   var list=match?match.call(window,query):null;
+   return {get matches(){return list?list.matches:query.indexOf('reduced-motion')!==-1},
+    addEventListener:function(k,fn){if(list&&list.addListener)list.addListener(fn)},
+    removeEventListener:function(k,fn){if(list&&list.removeListener)list.removeListener(fn)}};
+  };
+ }
+ if(!window.ResizeObserver)window.ResizeObserver=function(){
+  this.observe=this.disconnect=this.unobserve=function(){};
+ };
+ if(!document.createElement('dialog').showModal){
+  var create=document.createElement;
+  document.createElement=function(name){
+   var el=create.apply(this,arguments);
+   if(String(name).toLowerCase()==='dialog')install(el);
+   return el;
+  };
+  function install(el){
+   if(el.showModal)return;
+   el.classList.add('compat-modal');
+   Object.defineProperty(el,'open',{get:function(){return this.hasAttribute('open')},set:function(v){if(v)this.setAttribute('open','');else this.removeAttribute('open')}});
+   el.showModal=function(){this.open=true;this.setAttribute('role','dialog');this.setAttribute('aria-modal','true');this.setAttribute('data-modal','')};
+   el.close=function(){if(this.open){this.open=false;setTimeout(function(){el.dispatchEvent(new Event('close'))},0)}};
+  }
+  window.attachGameDialog=install;
+ }
+})();
+</script>
+<link id="arrival-style" rel="stylesheet" media="print" onload="this.media='all';window.yanArrival.styleReady()" onerror="window.yanArrival.styleFailed()" href="cc160b4571-style.css">
 </head>
 <body>
+<div id="arrival-gate" role="status" aria-live="polite"><strong>雁回朝</strong><i></i><small id="arrival-note">正在推开宫门…</small><a id="arrival-retry" hidden>重新载入</a><noscript>请用已启用 JavaScript 的浏览器打开游戏。</noscript></div>
 <div id="stage" aria-hidden="true"></div>
 <canvas id="weather" aria-hidden="true"></canvas>
 <main id="app"></main>
 <dialog id="folio" aria-labelledby="caption"></dialog>
 <span id="notice" role="status"></span>
-<script src="b3d309be4f-game.js"></script>
+<script>if(window.attachGameDialog)window.attachGameDialog(document.getElementById("folio"));window.yanArrival.start()</script>
+<script src="34ead77cae-game.js"></script>
+<script>if(document.getElementById('app').firstElementChild)window.yanArrival.done()</script>
 </body></html>

@@ -75,7 +75,7 @@ function render(){
  window.setAtmosphere({enabled:false});
  const key=cover?'cover':state.scene;
  scenery(key);
- if (!navigator.connection?.saveData) {
+ if (!cover&&!navigator.connection?.saveData) {
   const nextKey=cover?'arrival':state.eventModal.nextScene!==state.scene?state.eventModal.nextScene:Object.keys(SCENES)[state.turn];
   const face=SCENES[nextKey]?.npc;
   [backdrops[nextKey],face&&performanceSrc(face,moodFor(face)),SCENES[key]&&portraitSrc(SCENES[key].npc)].filter(Boolean).forEach(src=>{

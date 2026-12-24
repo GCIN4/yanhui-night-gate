@@ -25,6 +25,15 @@ const server=http.createServer((req,res)=>{
    await p.addInitScript(()=>{
     const elements=window.tracks=[],N=window.Audio;
     window.Audio=function(){const a=new N();elements.push(a);return a};
+    const nativePlay=HTMLMediaElement.prototype.play;
+    window.faults=[];
+    HTMLMediaElement.prototype.play=function(){
+      if(window.faults.length&&this.src.endsWith('.mp3')){
+       const code=window.faults.shift();
+       return Promise.reject(new DOMException('simulated browser interruption',code));
+      }
+      return nativePlay.apply(this,arguments);
+    };
     const C=window.AudioContext||window.webkitAudioContext;
     window.AudioContext=class extends C{constructor(...args){super(...args);window.lastContext=this}};
     const delay=window.setTimeout;
@@ -68,6 +77,23 @@ const server=http.createServer((req,res)=>{
    await paused();
    await p.evaluate(()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))});
    await play();
+   // A phone call or Bluetooth interruption can pause just the media element
+   // while the page is still visible. A context resume alone cannot restart it.
+   const position=await p.evaluate(async()=>{
+    const a=tracks.find(a=>!a.paused);
+    const time=a.currentTime;a.pause();await lastContext.suspend();return time;
+   });
+   const settings=p.locator('.tools [data-do=settings]').first();
+   await settings.tap();
+   await p.waitForFunction(pos=>tracks.filter(a=>!a.paused).length===1&&tracks.some(a=>!a.paused&&a.currentTime>pos+.02)&&lastContext.state==='running',position,{timeout:3500});
+   await p.locator('#folio [data-do=close]').first().tap();
+   await p.evaluate(()=>{
+    window.dispatchEvent(new Event('pagehide'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('online'));
+   });
+   await paused();
+   await p.evaluate(()=>window.dispatchEvent(new Event('pageshow')));await play();
    await toggle.tap();await paused();
    assert.equal(await toggle.getAttribute('aria-pressed'),'false');
    await p.reload();assert.equal(await toggle.getAttribute('aria-pressed'),'false');
@@ -76,8 +102,33 @@ const server=http.createServer((req,res)=>{
    await p.locator('#folio [data-do=sound]').tap();await play();
    await p.reload();assert.equal(await toggle.getAttribute('aria-pressed'),'true');
    await toggle.tap();assert.equal(await p.evaluate(()=>tracks.length),0);
+   // Refused autoplay must wait for a real gesture. Network errors are
+   // recoverable, including the case where both the intended track and its
+   // fallback initially failed.
+   await p.evaluate(()=>faults.push('NotAllowedError'));
+   await toggle.tap();await p.waitForFunction(()=>!window.faults.length);
+   assert(await p.evaluate(()=>tracks.every(a=>a.paused)));
+   await settings.tap();await play();await p.locator('#folio [data-do=close]').first().tap();
+   await toggle.tap();await paused();
+   await p.evaluate(()=>faults.push('NetworkError','NetworkError'));
+   await toggle.tap();await p.waitForFunction(()=>!window.faults.length);
+   await p.evaluate(()=>window.dispatchEvent(new Event('online')));await play();
+   await p.evaluate(()=>{
+    for(let i=0;i<4;i++){
+     window.dispatchEvent(new Event('pagehide'));window.dispatchEvent(new Event('pageshow'));
+    }
+   });
+   await play();
+   assert.equal(await p.evaluate(()=>tracks.filter(a=>!a.paused).length),1);
+   await p.evaluate(()=>lastContext.close());
+   await settings.tap();await play();
+   assert.equal(await p.evaluate(()=>tracks.filter(a=>!a.paused).length),1);
+   await p.locator('#folio [data-do=close]').first().tap();
+   await toggle.tap();await paused();
+   await p.evaluate(()=>window.dispatchEvent(new Event('online')));
+   assert(await p.evaluate(()=>tracks.every(a=>a.paused)));
    assert.deepEqual(errors,[]);
-   console.log('PASS',engine.name(),'no autoplay before first tap, start plays directly, 4 venue changes coalesce, simulated pagehide/visibility/resume, mute/re-enable survives reload, silent first mute');
+   console.log('PASS',engine.name(),'no autoplay before first tap, start plays directly, 4 venue changes coalesce, simulated pagehide/visibility/resume, mute/re-enable survives reload, silent first mute, interrupted player, blocked gesture, offline recovery, rapid page restores');
   }finally{await browser.close()}
  }
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

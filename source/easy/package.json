@@ -5,6 +5,7 @@
     "build": "python3 build.py",
     "test": "node tests/run-rules.cjs",
     "test:fixtures": "FIXTURES=1 node tests/romance-growth.cjs && FIXTURES=1 node tests/family-growth.cjs && FIXTURES=1 node tests/family-exchange.cjs && FIXTURES=1 node tests/date-levels.cjs && FIXTURES=1 node tests/court.cjs && FIXTURES=1 node tests/date-chance.cjs",
+    "test:boot": "node tests/mobile-start.cjs",
     "test:mobile": "node tests/relationship-onboarding-ui.cjs && node tests/romance-family-ui.cjs && node tests/family-contract-ui.cjs && node tests/finales.cjs",
     "test:court": "node tests/court-ui.cjs && node tests/private-ui.cjs && node tests/chance-ui.cjs",
     "test:dates": "node tests/date-ui.cjs && node tests/late-dates-ui.cjs && node tests/investigation-ui.cjs && node tests/sound-mobile.cjs"

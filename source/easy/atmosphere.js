@@ -8,8 +8,11 @@
   layer.id = 'yan-atmosphere';
   layer.setAttribute('aria-hidden', 'true');
   const pen = layer.getContext('2d');
-  const petal = new Path2D('M0 0C-3 -1 -6 -8 -2 -9Q-1 -9 0 -7Q1 -9 2 -9C6 -8 3 -1 0 0Z');
-  const leaf = new Path2D('M0 1Q-2 0 -6 1L-5 -1L-9 -4L-6 -4L-6 -8L-2 -4L-3 -9L-1 -8L0 -14L2 -8L3 -9L2 -4L7 -8L6 -4L9 -4L5 -1L6 1Q2 0 0 1Z');
+  let petal,leaf;
+  try{
+   petal = new Path2D('M0 0C-3 -1 -6 -8 -2 -9Q-1 -9 0 -7Q1 -9 2 -9C6 -8 3 -1 0 0Z');
+   leaf = new Path2D('M0 1Q-2 0 -6 1L-5 -1L-9 -4L-6 -4L-6 -8L-2 -4L-3 -9L-1 -8L0 -14L2 -8L3 -9L2 -4L7 -8L6 -4L9 -4L5 -1L6 1Q2 0 0 1Z');
+  }catch{window.setAtmosphere=()=>{};return}
   let beam, pulse=0, opts, frame, key, w, h, particles, time=0, last=0, observer;
   const folio = () => document.getElementById('folio');
 

@@ -29,3 +29,9 @@
 ## 第五版
 
 玩法和边界见 [轻松版 V5](docs/轻松版V5.md)。在构建并运行 `npm run test:fixtures` 后，将 `TEST_URL` 设为本次构建的站点根地址。运行 `ALL_POSES=1 ALL_REPLIES=1 ALL_RANKS=1 npm run test:court` 核对立绘、晋升和恋人私话，运行 `npm run test:dates` 检查约会、查案和声音。安装 Pillow 后，`python3 tests/kin5.py` 比对家庭图片与离线包。
+
+## 手机入口与弱网回归
+
+标准入口为 index.html，手机入口为同目录的 phone.html。手机入口内联脚本和样式，图像、完整正文字体和音乐仍按需加载。两页在同一站点使用相同存档键。部署更新时保留之前发出的哈希文件，避免浏览器仍持有旧首页却找不到脚本。
+
+构建还需要 FontTools 的 pyftsubset。esbuild 0.25.12 负责转译旧内置浏览器不支持的语法。构建完成后，在 HTTP 服务下用 TEST_URL 指向含有两个入口的目录，运行 npm run test:boot 和 node tests/slow-font.cjs。声音长测可用 LONG_AUDIO=1 node tests/sound-mobile.cjs。手机视口和系统暂停模拟不能代替实体设备测试。

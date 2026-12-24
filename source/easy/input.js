@@ -44,7 +44,7 @@ document.addEventListener('click',e=>{
  if(busy)return;
  const b=e.target.closest('[data-do]');
  if(!b){
-  const number=e.target.closest('#folio dl:is(.changes,.figures)>div');
+  const number=e.target.closest('#folio dl.changes>div,#folio dl.figures>div');
   if(number){showGuide(number.querySelector('dt')?.textContent);return}
   if(e.target===folio){const r=folio.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)guideOrigin?returnFromGuide():folio.close()}
   return;

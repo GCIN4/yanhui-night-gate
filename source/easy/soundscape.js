@@ -1,30 +1,50 @@
 // 《雁回朝》场景配乐由 Suno v6.1 生成并做游戏混音。环境、拟音与乐器短声在本地合成。
 (() => {
-  let engine, enabled = false, scene = {}, last = -1;
+  let engine, enabled = false, scene = {}, last = -1, away = false;
+  const visible = () => !away && !document.hidden;
+  function ensureEngine(){
+    if(engine && !engine.closed())return engine;
+    if(engine){engine.suspend();engine=null}
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if(!Context)return;
+    let ctx;
+    try {
+      ctx=new Context();
+      engine=create(ctx);
+      return engine;
+    } catch {
+      ctx?.close().catch(()=>{});
+      engine=null;
+    }
+  }
   function update() {
-    if (enabled && !document.hidden) {
-      if (!engine) {
-        const Context = window.AudioContext || window.webkitAudioContext;
-        if (!Context) return;
-        try { engine = create(new Context()); } catch { return; }
-      }
-      engine.resume();
-    } else engine?.suspend();
+    if(enabled && visible())ensureEngine()?.resume();
+    else engine?.suspend();
   }
   window.yanSound = {
     setEnabled(on) { enabled = !!on; update(); },
-    scene(next) { scene = {...scene, ...next}; if(enabled && !document.hidden)engine?.mix(); }
+    scene(next) { scene = {...scene, ...next}; if(enabled && visible())engine?.mix(); }
   };
   document.addEventListener('visibilitychange', update);
-  window.addEventListener('pagehide', () => engine?.suspend());
-  window.addEventListener('pageshow', update);
+  window.addEventListener('pagehide', () => {away=true;update()});
+  window.addEventListener('pageshow', () => {away=false;update()});
+  window.addEventListener('focus',()=>{if(enabled&&visible())update()});
+  window.addEventListener('online', () => {if(enabled&&visible())engine?.online()});
+  // On iOS the direct touch may be the only event carrying user activation.
+  // Wake Web Audio now, leaving the initial track selection to the game click.
+  document.addEventListener('touchend',e=>{
+    if(!e.isTrusted || !visible() || typeof soundOn==='undefined' || !soundOn ||
+       !e.target.closest?.('button:not(:disabled),summary') || e.target.closest('[data-do="sound"]'))return;
+    if(enabled && (!engine||engine.closed()))update();
+    else ensureEngine()?.unlock();
+  },{capture:true,passive:true});
   // First trusted gesture runs after the game has selected its destination,
   // so tapping Start never fetches a title track first. No audio before consent
   // from the browser, and turning sound off on the title page remains silent.
   document.addEventListener('click', e => {
-    if(!e.isTrusted || document.hidden || e.target.closest?.('[data-do="sound"]') ||
+    if(!e.isTrusted || !visible() || e.target.closest?.('[data-do="sound"]') ||
        typeof soundOn==='undefined' || !soundOn) return;
-    if(!enabled || !engine){
+    if(!enabled || !engine || engine.closed()){
       enabled=true;
       update();
       const action=e.target.closest?.('[data-do]')?.dataset.do;
@@ -32,7 +52,7 @@
     }else engine.unlock();
   });
   document.addEventListener('click', e => {
-    if (!enabled || document.hidden || !engine || typeof busy !== 'undefined' && busy) return;
+    if (!enabled || !visible() || !engine || engine.closed() || typeof busy !== 'undefined' && busy) return;
     const b = e.target.closest?.('button:not(:disabled),summary');
     if (!b || b.dataset.do === 'sound') return;
     const now = performance.now();
@@ -141,7 +161,40 @@
     const slots=[],positions=new Map(),failed=new Set(),glue=bridge(ctx,bus,hall);
     let active=false,wanted='',blocked=false,serial=0,frame=0,timer=0,launch=0,timeout=0;
     let current=null,incoming=null,transitioning=false;
-    let since=0,lastTrack='';
+    let since=0,lastTrack='',retryTimer=0,failures=0;
+    // Bound network recovery. User gestures and connectivity changes can
+    // re-arm it even after a prolonged outage without reloading the game.
+    function recheck(){
+      if(!active||!visible()||!wanted||blocked||incoming)return;
+      failed.clear();
+      if(current?.id===wanted&&!current.a.error)return;
+      load(wanted,true);
+    }
+    function scheduleRetry(){
+      if(retryTimer||blocked||!active||failures>=3)return;
+      retryTimer=setTimeout(()=>{
+        retryTimer=0;
+        recheck();
+      },[2300,8500,30000][failures++]);
+    }
+    function retry(){
+      if(!active||!visible()||!wanted||incoming)return;
+      if(blocked){load(wanted,true);return}
+      if(!current){
+        if(!retryTimer && failed.size){failures=0;recheck()}
+        return;
+      }
+      // iOS can independently pause the HTML element on an interruption
+      // without changing document visibility or AudioContext.state.
+      if(current.a.paused){
+        const s=current,token=serial;
+        s.a.play().catch(err=>{if(active&&current===s&&token===serial)fallback(s,s.id,err)});
+      }
+    }
+    function healthy(s){
+      if(s.id!==wanted){if(failed.has(wanted))scheduleRetry();return}
+      clearTimeout(retryTimer);retryTimer=0;failures=0;failed.clear();
+    }
     const isAmbient=id=>['courtyard','ferry','watch'].includes(id);
     function makeSlot(){
       const a=new Audio();
@@ -154,9 +207,10 @@
       a.volume=0;
       s.locked=a.volume!==0;
       if(location.protocol!=='file:' && ctx.createMediaElementSource) {
+        let src;
+        try{src=ctx.createMediaElementSource(a)}catch{slots.push(s);return s}
         a.volume=1;
         // 网络版用音频时钟和独立的混响发送。本地文件直接走媒体音量。
-        const src=ctx.createMediaElementSource(a);
         s.level=ctx.createGain();s.level.gain.value=0;
         s.wet=ctx.createGain();s.wet.gain.value=0;
         const filter=ctx.createBiquadFilter();filter.frequency.value=1950;
@@ -199,11 +253,12 @@
       clear();
       blocked=err?.name==='NotAllowedError';
       if(!blocked)failed.add(id);
-      park(s,false);
+      park(s,current===s);
       incoming=null;glue.stop();
       if(current===s)current=null;
       if(current)set(current,level(current));
       else if(!blocked && id!=='yanxiashu' && !failed.has('yanxiashu')) load('yanxiashu');
+      scheduleRetry();
     }
     const smooth=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)};
     function start(s,token){
@@ -211,9 +266,10 @@
       a.onplaying=()=>{
         if(token!==serial)return;
         a.onplaying=null;clearTimeout(timeout);
-        current=s;incoming=null;
+        current=s;incoming=null;healthy(s);
         const t=ctx.currentTime;
         since=t;
+        if(wanted!==s.id && !failed.has(wanted))change(true);
         function tick(){
           if(token!==serial)return;
           const u=(ctx.currentTime-t)/.5;
@@ -267,18 +323,18 @@
         set(old,oldGain*Math.cos(turn*Math.PI/2),(.22+.13*Number(warm))*before*(1-after));
         set(s,newGain*Math.sin((.71*intro+.29*after)*Math.PI/2)*(balance+(1-balance)*after));
         if(after<1){frame=requestAnimationFrame(tick);return}
-        park(old);set(s,newGain);current=s;incoming=null;transitioning=false;since=ctx.currentTime;
+        park(old);set(s,newGain);current=s;incoming=null;transitioning=false;since=ctx.currentTime;healthy(s);
         if(wanted!==s.id && !failed.has(wanted)) change(true);
       }
       tick();
     }
     function load(id,restoring=false){
-      if(!active || document.hidden)return;
+      if(!active || !visible())return;
       if(failed.has(id)){
         if(current||failed.has('yanxiashu'))return;
         id='yanxiashu';
       }
-      if(current?.id===id && !current.a.paused){set(current,level(current));return}
+      if(current?.id===id && !current.a.paused){blocked=false;set(current,level(current));return}
       clear();
       const token=serial;
       blocked=false;
@@ -323,6 +379,9 @@
       wanted=id;
       clearTimeout(timer);
       if(transitioning && incoming?.volume>.15 && current?.volume>.15)return;
+      // Keep the first gesture's play request alive on a slow network.
+      // Re-evaluate the last destination when its audio clock starts.
+      if(incoming && !current)return;
       if(incoming && incoming.id!==id){clear();recover()}
       if(current?.id===id || incoming?.id===id)return;
       // Keep the same cue through short visits and menu changes. The ambient
@@ -333,10 +392,11 @@
     }
     return {
       change,
-      retry(){if(active && wanted && blocked) load(wanted)},
+      retry,
+      online(){if(failed.size){clearTimeout(retryTimer);retryTimer=0;failures=0;recheck()}},
       resume(){
-        if(active)return;
-        active=true;
+        if(active){retry();return}
+        active=true;failed.clear();failures=0;
         wanted=scoreFor(scene);
         const restore=scene.phase==='life' && isAmbient(wanted) && isAmbient(lastTrack)
           && !failed.has(lastTrack) ? lastTrack : wanted;
@@ -357,6 +417,7 @@
       pause(){
         if(!active)return;
         active=false;clear();glue.stop();
+        clearTimeout(retryTimer);retryTimer=0;
         lastTrack=(incoming && incoming.volume>(current?.volume||0) ? incoming : current)?.id||'';
         for(const s of slots)park(s,s===current || s.volume>.18);
         current=incoming=null;
@@ -393,10 +454,10 @@
       : cb=>setTimeout(cb,45);
     const cancelIdle=window.cancelIdleCallback?.bind(window)||clearTimeout;
     function prepare(){
-      if(pending || !jobs.length || !enabled || document.hidden)return;
+      if(pending || !jobs.length || !enabled || !visible())return;
       pending=idle(()=>{
         pending=0;
-        if(!enabled || document.hidden)return;
+        if(!enabled || !visible())return;
         jobs.shift()();
         prepare();
       });
@@ -510,7 +571,6 @@
       (.52+.24*sin(30*t)+.1*sin(77*t))*(sin(457*t+17*sin(6*t))+.42*sin(920*t+32*sin(6*t))+.08*(rnd()-.5)));
     let lastTurn=-4;
     function cue(action,key) {
-      music.retry();
       const t=ctx.currentTime, rate=.95+rnd()*.1;
       const k=key.split(':')[0];
       if(['start','short','resume'].includes(action)) {
@@ -550,7 +610,12 @@
     let pauseTimer;
     return {
       mix,cue,
-      unlock(){if(ctx.state!=='running')ctx.resume().catch(()=>{})},
+      closed:()=>ctx.state==='closed',
+      online:music.online,
+      unlock(){
+        if(ctx.state!=='running')ctx.resume().catch(()=>{});
+        music.retry();
+      },
       resume() {
         clearTimeout(pauseTimer);
         ctx.resume().catch(()=>{});

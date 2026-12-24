@@ -27,8 +27,8 @@ def snapshot(src, easy):
             name = p.relative_to(folder).as_posix()
             if name == 'index.html':
                 data = re.sub(rb'[a-f0-9]{10}-game.js', b'game.js', data)
-            if re.fullmatch(r'[a-f0-9]{10}-game\.js', name):
-                name = 'game.js'
+            if name=='phone.html' or re.fullmatch(r'[a-f0-9]{10}-game\.js', name):
+                if name!='phone.html': name='game.js'
                 data = re.sub(rb'yanhui-easy-archive-v\d+-', b'yanhui-easy-', data)
             result[name] = hashlib.sha256(data).digest()
         return result
@@ -48,6 +48,11 @@ def snapshot(src, easy):
         if index.read_bytes().count(script.name.encode()) != 1:
             raise ValueError('Check script reference')
         index.write_bytes(index.read_bytes().replace(script.name.encode(),new_name.encode()))
+        phone=stage/'phone.html'
+        if phone.exists():
+            if phone.read_bytes().count(script.read_bytes())!=1:
+                raise ValueError('Phone version does not match main game')
+            phone.write_bytes(phone.read_bytes().replace(script.read_bytes(),data))
         script.unlink()
         (stage/new_name).write_bytes(data)
         if manifest(stage) != raw:

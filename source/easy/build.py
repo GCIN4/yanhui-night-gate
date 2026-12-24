@@ -83,7 +83,22 @@ with tempfile.TemporaryDirectory(dir=out) as work:
     subprocess.run(['npm','exec','--yes','--package=terser@5.49.0','--','terser',
                     *sources,'--compress','--mangle','--toplevel','--output',str(dst/'game.js')],
                     cwd=root,check=True)
-    (dst/'style.css').write_text((root/'style.css').read_text()+'\n'+(root/'visual-polish.css').read_text())
+    # Translate optional chaining and nullish assignments for older WebViews.
+    subprocess.run(['npm','exec','--yes','--package=esbuild@0.25.12','--','esbuild',
+                    str(dst/'game.js'),'--target=ios13,chrome79','--minify-whitespace',
+                    '--charset=utf8','--legal-comments=none','--outfile='+str(dst/'mobile.js')],cwd=root,check=True)
+    (dst/'mobile.js').replace(dst/'game.js')
+    # The cover only needs a small set of glyphs. Keep the full story font
+    # available without competing with the first tap on slow connections.
+    import base64
+    with tempfile.TemporaryDirectory(dir=out) as tmp:
+        subset=Path(tmp)/'cover.woff'
+        intro='雁回朝初入京那年春天我进京领姐姐的遗物后来轮到他们排着队来求我开始游戏继续游戏重新开始自选身世人物志玩法，。·'
+        subprocess.run(['pyftsubset',str(dst/'assets/lettering/song.woff'),'--text='+intro,
+                        '--flavor=woff','--output-file='+str(subset)],check=True)
+        encoded=base64.b64encode(subset.read_bytes()).decode()
+    cover="@font-face{font-family:YanCover;font-display:swap;font-weight:200 900;src:url(data:font/woff;base64,"+encoded+") format('woff')}:root{--song:YanCover,'Songti SC',STSong,serif}body[data-mode=play],body[data-mode=ending],#folio[open]{--song:Yan,'Songti SC',STSong,serif;font-family:var(--song)}"
+    (dst/'style.css').write_text((root/'style.css').read_text()+'\n'+(root/'visual-polish.css').read_text()+'\n'+cover)
     html = (root/'index.html').read_text().replace('<link rel="stylesheet" href="visual-polish.css">\n','')
     import re
     assert re.findall(r'<script src="([^"]+)"></script>',html)==sources, 'Check script order and build manifest'
@@ -96,16 +111,28 @@ with tempfile.TemporaryDirectory(dir=out) as work:
         html=html.replace('"'+file+'"','"'+hashed+'"')
     html=html.replace('<head>', '<head data-reply-scenes="'+' '.join(replies)+'" data-men-scenes="'+' '.join(actors)+'" data-court-art="'+' '.join(court_art)+'" data-date-portraits="'+' '.join(date_portraits)+'">\n<meta name="robots" content="noindex,nofollow">')
     (dst/'index.html').write_text(html)
+    # Same-origin fallback avoids another round trip for the JS and CSS.
+    # This is a playable web entry, not a promise that unvisited artwork is cached.
+    script,=dst.glob('*-game.js')
+    style,=dst.glob('*-style.css')
+    js=script.read_text()
+    css=style.read_text()
+    assert not re.search(r'</(?:style|script)',js+css,re.I)
+    phone,n=re.subn(r'<link id="arrival-style" [^>]+>',lambda m:'<style id="arrival-style">'+css+'</style>',html)
+    assert n==1
+    marker='<script src="'+script.name+'"></script>'
+    assert phone.count(marker)==1
+    (dst/'phone.html').write_text(phone.replace(marker,'<script>'+js+'</script>'))
     (dst/'.nojekyll').touch()
     paths = sorted(p for p in dst.rglob('*') if p.is_file())
-    assert len(paths)==len(files)+4
+    assert len(paths)==len(files)+5
     if folder.exists():
         old_names={str(p.relative_to(folder)) for p in folder.rglob('*') if p.is_file()}
         import re
         # Builds prior to the new portraits included four obsolete expressions.
         previous_art={f'assets/distinct/{person}-{mood}.webp' for person in ('yan','qiu') for mood in ('warm','guarded')}
         previous_art.update(f'assets/dates/{person}.webp' for person in date_cast)
-        allowed=set(files)|previous_art|{'.nojekyll','index.html'}
+        allowed=set(files)|previous_art|{'.nojekyll','index.html','phone.html'}
         assert all(n in allowed or re.fullmatch('[0-9a-f]{10}-(game[.]js|style[.]css)',n) for n in old_names)
         shutil.rmtree(folder)
     with zipfile.ZipFile(bundle,'w',zipfile.ZIP_DEFLATED) as z:

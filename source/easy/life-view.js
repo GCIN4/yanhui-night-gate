@@ -219,6 +219,9 @@ function currentLifeScene(){
   const benefit=promoted?'季末预计领 '+pay+' 钱。技能点 +1。'+(j.level===3?'可处理公事。':''):'已当差 '+shiftsDone(j)+' 次 · 季末预计领 '+pay+' 钱';
   return {place:c.background,face:canPair()?job.mentor:null,title,body:c.last,who:benefit,say:follow?.[0]||fallback,quick:follow,action:'menu',verb:'换个安排'};
  }
+ if(c.easy&&c.registered&&!c.job&&!c.used&&!c.s&&c.previous?.key==='register'&&follow){
+  return {place:'ferry',face:'rong',title:'南埠初夜',body:'隔壁有人敲窗。容砚秋从窗缝里递进一沓名帖，最上面那张还沾着半枚水印。',who:'容砚秋',say:'“有想见的人，写个名字，我替你捎话。想先挣些钱，明早到码头找船家。”',quick:follow,verb:'安排日程',action:'menu'};
+ }
  const heading=hearingDone?season[0]:firstDay?offices[c.job].name+'的第一天':recent?local.title.split(' · ')[0]:season[0];
  return {place:recent?c.background:place,face:recent?c.face:id,title:heading,body:c.easy&&!recent&&!hearingDone?season[1]:summary,
   say:follow?.[0]||fallback,quick:follow,who:follow?'下一步':'本季安排',verb:'安排日程',action:'menu'};

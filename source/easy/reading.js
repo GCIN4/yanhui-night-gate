@@ -507,6 +507,12 @@
    if(labels[k])rename(b,labels[k]);
    b.prepend(mark(k));
    const hint=b.querySelector('small');
+   if(k==='power'){
+    const detail=hint||document.createElement('small');
+    detail.textContent=c.court?.rank?'升职、下令或举荐人选':'拉拢人手，争外院掌事';
+    if(!hint)b.querySelector('span').append(detail);
+    continue;
+   }
    if(k==='shift'){
     // The guest route must open the job picker. A shift would be a no-op here.
     if(!c.job&&lifeReady('job')){
@@ -523,7 +529,7 @@
    else if(k==='cross'&&hint)hint.textContent='先看结局条件';
    else hint?.remove();
   }
-  const entries=[...body.querySelectorAll(':scope > .row:not([data-key=job],[data-key=shift])')];
+  const entries=[...body.querySelectorAll(':scope > .row')].filter(el=>!['power','shift','job'].includes(el.dataset.key));
   if(entries.length%2)entries.at(-1).classList.add('hud-wide');
   else if(entries.length%4===2)entries.slice(-2).forEach(el=>el.classList.add('hud-pair'));
  }
@@ -656,7 +662,7 @@
    const budget=node.textContent.match(/^(这季还可做 |.+? 可做 )(\d+) 件事　·　手里有 (\d+) 钱$/);
    if(budget)node.textContent=(budget[1].startsWith('这季')?'本季余 ':budget[1].replace(' 可做 ',' '))+budget[2]+' 次 · '+budget[3]+' 钱';
   }
-  for(const line of body.querySelectorAll(':scope > p:not(.consequence,[data-lesson])')){
+  for(const line of body.querySelectorAll(':scope > p:not(.consequence):not([data-lesson])')){
    const s=line.textContent;
    if(s==='亲密度到了 2。再约一次，或一起查案，就能更亲近。')line.remove();
    else if(/^你与.+办过「.+」。人物志新增两段来历，下次会记得今天的选择。$/.test(s))line.textContent='人物志新增两段来历。';
